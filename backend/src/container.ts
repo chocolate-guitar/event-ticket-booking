@@ -3,6 +3,7 @@ import { AuthService } from './auth/authService.js';
 import { BcryptPasswordHasher } from './auth/passwordHasher.js';
 import { TokenService } from './auth/tokenService.js';
 import { PrismaUserRepository } from './auth/userRepository.js';
+import { createBookingsRouter } from './bookings/bookingRoutes.js';
 import { PrismaBookingRepository } from './bookings/bookingRepository.js';
 import { BookingService } from './bookings/bookingService.js';
 import { PrismaEventRepository } from './events/eventRepository.js';
@@ -36,5 +37,6 @@ export function buildApiRoutes({ prisma, config, clock }: ContainerOptions): Api
   return [
     { path: '/auth', router: createAuthRouter(authService) },
     { path: '/events', router: createEventsRouter(eventService, bookingService, tokens) },
+    { path: '/bookings', router: createBookingsRouter(tokens) },
   ];
 }
