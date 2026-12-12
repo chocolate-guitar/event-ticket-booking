@@ -66,3 +66,15 @@ describe('DELETE /api/events/:id: authentication and authorisation', () => {
     expect(await prisma.event.count()).toBe(1);
   });
 });
+
+describe('DELETE /api/events/:id: unknown event', () => {
+  it('answers 404 EVENT_NOT_FOUND for an id that does not exist, and deletes nothing', async () => {
+    await createEventRow(prisma, { code: 'BYSTANDER' });
+
+    const response = await deleteEvent('00000000-0000-4000-8000-000000000000');
+
+    expect(response.status).toBe(404);
+    expect(response.body.error.code).toBe('EVENT_NOT_FOUND');
+    expect(await prisma.event.count()).toBe(1);
+  });
+});
