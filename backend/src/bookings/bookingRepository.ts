@@ -104,6 +104,8 @@ export class PrismaBookingRepository implements BookingRepository {
     const rows = await this.prisma.booking.findMany({
       where: { userId },
       include: { event: true },
+      // Newest first. The id breaks ties, so the order is total and stable.
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     });
     return rows.map(({ event, ...row }) => ({ booking: toBooking(row), event }));
   }
