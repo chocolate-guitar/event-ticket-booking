@@ -138,3 +138,37 @@ describe('DELETE /api/events/:id: events with bookings', () => {
     expect(await prisma.booking.count()).toBe(1);
   });
 });
+
+describe('DELETE /api/events/:id: other cases', () => {
+  it('can delete an event that has already started, as long as it has no bookings', async () => {
+    const started = await createEventRow(prisma, {
+      code: 'STARTED',
+      startsAt: new Date(now.getTime() - 1),
+    });
+
+    const response = await deleteEvent(started.id);
+
+    expect(response.status).toBe(204);
+    expect(await prisma.event.count()).toBe(0);
+  });
+
+  it('answers 404 the second time: a deleted event is gone', async () => {
+    const event = await createEventRow(prisma);
+
+    const first = await deleteEvent(event.id);
+    const second = await deleteEvent(event.id);
+
+    expect([first.status, second.status]).toEqual([204, 404]);
+  });
+
+  it('lets exactly one of several simultaneous deletes succeed and the rest see 404', async () => {
+    const event = await createEventRow(prisma);
+
+    const statuses = (
+      await Promise.all(Array.from({ length: 5 }, () => deleteEvent(event.id)))
+    ).map((response) => response.status);
+
+    expect(statuses.filter((status) => status === 204)).toHaveLength(1);
+    expect(statuses.filter((status) => status === 404)).toHaveLength(4);
+  });
+});
