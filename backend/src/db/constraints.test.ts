@@ -85,3 +85,18 @@ describe('bookings table CHECK constraints', () => {
     expect(await countBookings()).toBe(1);
   });
 });
+
+describe('bookings foreign keys', () => {
+  it('refuses to delete an event that has a booking, even via raw SQL', async () => {
+    const userId = await insertUserRow();
+    const eventId = await insertEventRow();
+    await insertBooking(userId, eventId, 2);
+
+    await expect(
+      prisma.$executeRaw`DELETE FROM events WHERE id = ${eventId}::uuid`,
+    ).rejects.toThrow(/bookings_event_id_fkey/);
+
+    expect(await countEvents()).toBe(1);
+    expect(await countBookings()).toBe(1);
+  });
+});
