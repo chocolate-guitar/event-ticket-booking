@@ -59,3 +59,17 @@ describe('POST /api/events: event code normalisation', () => {
     expect(row.code).toBe('CON-001');
   });
 });
+
+async function countEvents(): Promise<number> {
+  return prisma.event.count();
+}
+
+describe('POST /api/events: authentication', () => {
+  it('answers 401 when there is no token, and stores nothing', async () => {
+    const response = await request(app).post('/api/events').send(validEventBody());
+
+    expect(response.status).toBe(401);
+    expect(response.body.error.code).toBe('UNAUTHENTICATED');
+    expect(await countEvents()).toBe(0);
+  });
+});
