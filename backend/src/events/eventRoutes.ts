@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { authenticate, requireRole } from '../auth/authMiddleware.js';
 import type { TokenService } from '../auth/tokenService.js';
 import { parsePagination } from '../shared/pagination.js';
-import { createEventSchema } from './eventSchemas.js';
+import { createEventSchema, updateEventSchema } from './eventSchemas.js';
 import type { EventService } from './eventService.js';
 
 /** HTTP only: parse the request, call the service, shape the response. Rules live in the service. */
@@ -18,6 +18,10 @@ export function createEventsRouter(eventService: EventService, tokens: TokenServ
   router.post('/', requireRole('ADMIN'), async (req, res) => {
     const event = await eventService.create(createEventSchema.parse(req.body));
     res.status(201).json(event);
+  });
+
+  router.put('/:id', async (req, res) => {
+    res.json(await eventService.update(String(req.params.id), updateEventSchema.parse(req.body)));
   });
 
   return router;

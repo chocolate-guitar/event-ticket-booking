@@ -74,4 +74,18 @@ export const createEventSchema = z
   // The API says "price"; everything behind it says "priceMinor" so the unit is never in doubt.
   .transform(({ price, ...rest }) => ({ ...rest, priceMinor: price }));
 
+/**
+ * PUT sends only the fields to change. Each one that is present must still pass its full rule, which
+ * is why the update schema is built from the same field schemas as create.
+ */
+export const updateEventSchema = z
+  .object(eventDetailFields)
+  .partial()
+  .transform(({ price, ...rest }) => ({
+    ...rest,
+    ...(price === undefined ? {} : { priceMinor: price }),
+  }));
+
+export type UpdateEventInput = z.infer<typeof updateEventSchema>;
+
 export type CreateEventInput = z.infer<typeof createEventSchema>;

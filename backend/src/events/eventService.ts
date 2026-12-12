@@ -3,7 +3,7 @@ import type { Pagination } from '../shared/pagination.js';
 import { EventInThePastError } from './errors.js';
 import { toPublicEvent, type PublicEvent } from './event.js';
 import type { EventRepository } from './eventRepository.js';
-import type { CreateEventInput } from './eventSchemas.js';
+import type { CreateEventInput, UpdateEventInput } from './eventSchemas.js';
 
 /** One page of events plus the paging details clients need to build a pager. */
 export interface EventPage {
@@ -48,5 +48,15 @@ export class EventService {
       offset,
     });
     return { data: events.map(toPublicEvent), total, page, limit };
+  }
+
+  /**
+   * Changes the given fields of an event. Fields that are not given stay as they are.
+   * @param id the event to change
+   * @param input the validated changes, with any price already in minor units
+   * @returns the event after the change, in its public form
+   */
+  async update(id: string, input: UpdateEventInput): Promise<PublicEvent> {
+    return toPublicEvent(await this.events.update(id, input));
   }
 }

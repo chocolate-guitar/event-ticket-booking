@@ -5,9 +5,16 @@ import { EventCodeAlreadyExistsError } from './errors.js';
 
 export type NewEvent = Omit<Event, 'id'>;
 
+/** The fields an update may change. Seats are not among them (decision 3). */
+export type EventChanges = Partial<
+  Pick<Event, 'code' | 'name' | 'venue' | 'category' | 'startsAt' | 'priceMinor'>
+>;
+
 /** All event persistence goes through this interface so services can be tested with fakes. */
 export interface EventRepository {
   create(newEvent: NewEvent): Promise<Event>;
+  /** Applies the changes to the event with this id and returns it. */
+  update(id: string, changes: EventChanges): Promise<Event>;
   /**
    * One page of the events that start strictly after the given instant, soonest first, plus how
    * many events match in total.
@@ -38,6 +45,10 @@ export class PrismaEventRepository implements EventRepository {
       this.prisma.event.count({ where }),
     ]);
     return { events, total };
+  }
+
+  update(id: string, changes: EventChanges): Promise<Event> {
+    return this.prisma.event.update({ where: { id }, data: changes });
   }
 
   async create(newEvent: NewEvent): Promise<Event> {
