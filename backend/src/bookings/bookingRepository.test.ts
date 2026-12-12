@@ -5,7 +5,7 @@ import { createTestPrisma, resetDatabase } from '../../test/helpers/db.js';
 import { createEventRow } from '../../test/helpers/events.js';
 import { EventNotFoundError } from '../events/errors.js';
 import { PrismaBookingRepository } from './bookingRepository.js';
-import { NotEnoughSeatsError } from './errors.js';
+import { EventStartedError, NotEnoughSeatsError } from './errors.js';
 
 const prisma = createTestPrisma();
 const repository = new PrismaBookingRepository(prisma);
@@ -69,6 +69,22 @@ describe('PrismaBookingRepository.book', () => {
       }),
     ).rejects.toBeInstanceOf(EventNotFoundError);
 
+    expect(await prisma.booking.count()).toBe(0);
+  });
+
+  // Decision 24: the start check is part of the update, so a start time that passes between the
+  // service's read and the write is still refused. Calling the repository directly skips the service.
+  it('refuses a booking made at the instant the event starts, with no service check in front', async () => {
+    const user = await createUserAndLogin(app, prisma, 'USER');
+    const event = await createEventRow(prisma, { seatsAvailable: 3, startsAt: bookedAt });
+
+    await expect(
+      repository.book({ userId: user.id, eventId: event.id, tickets: 1, bookedAt }),
+    ).rejects.toBeInstanceOf(EventStartedError);
+
+    expect((await prisma.event.findUniqueOrThrow({ where: { id: event.id } })).seatsAvailable).toBe(
+      3,
+    );
     expect(await prisma.booking.count()).toBe(0);
   });
 });
