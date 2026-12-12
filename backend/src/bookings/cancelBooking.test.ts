@@ -217,3 +217,15 @@ describe('POST /api/bookings/:id/cancel: the start boundary (decision 1c)', () =
     await expectUntouched(booking, event);
   });
 });
+
+describe('POST /api/bookings/:id/cancel: seats above the admin ceiling (decision 24)', () => {
+  it('still succeeds when the seats coming back take the event above 1,000,000', async () => {
+    const { event, booking } = await bookedEvent({ tickets: 5, seatsAvailable: 1_000_000 });
+
+    const response = await cancel(booking.id, owner.authorization);
+
+    expect(response.status).toBe(200);
+    const after = await prisma.event.findUniqueOrThrow({ where: { id: event.id } });
+    expect(after.seatsAvailable).toBe(1_000_005);
+  });
+});
