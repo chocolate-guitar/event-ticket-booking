@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parsePagination } from './pagination.js';
+import { InvalidPaginationError, parsePagination } from './pagination.js';
 
 describe('parsePagination defaults', () => {
   it('uses page 1 and limit 10 when neither is given', () => {
@@ -15,5 +15,25 @@ describe('parsePagination explicit values', () => {
   it('uses the default for whichever of page or limit is missing', () => {
     expect(parsePagination({ page: '2' })).toEqual({ page: 2, limit: 10, offset: 10 });
     expect(parsePagination({ limit: '5' })).toEqual({ page: 1, limit: 5, offset: 0 });
+  });
+});
+
+describe('parsePagination rejects values that are not whole numbers of at least 1', () => {
+  it.each([
+    ['page', '0'],
+    ['page', '-1'],
+    ['page', 'abc'],
+    ['page', '1.5'],
+    ['page', ''],
+    ['limit', '0'],
+    ['limit', '-5'],
+    ['limit', 'abc'],
+    ['limit', '2.5'],
+    ['limit', ''],
+  ])('rejects %s=%j and names the parameter in the message', (name, value) => {
+    const attempt = () => parsePagination({ [name]: value });
+
+    expect(attempt).toThrow(InvalidPaginationError);
+    expect(attempt).toThrow(new RegExp(name));
   });
 });
