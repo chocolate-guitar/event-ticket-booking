@@ -18,6 +18,8 @@ export interface AppConfig {
   bcryptRounds: number;
   /** The one browser origin allowed to call the API: where the frontend is served from. */
   corsOrigin: string;
+  /** The limit on /api/auth. Absent means no limit (tests run that way). */
+  authRateLimit?: RateLimitConfig;
 }
 
 /** Thrown at startup when the environment is unusable. The message says what to fix. */
@@ -25,6 +27,9 @@ export class ConfigError extends Error {}
 
 /** The Vite dev server's address, so local development works without any setting. */
 const DEFAULT_CORS_ORIGIN = 'http://localhost:5173';
+
+/** 20 requests per 15 minutes per client: roomy for people, slow for password guessing. */
+const DEFAULT_AUTH_RATE_LIMIT: RateLimitConfig = { windowMs: 15 * 60 * 1000, max: 20 };
 
 const DEFAULT_BCRYPT_ROUNDS = 10;
 /** bcrypt's minimum cost: hashing is about 60x faster than at 10, which keeps the test suite quick. */
@@ -59,5 +64,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     bcryptRounds: loadBcryptRounds(env),
     databaseUrl: loadDatabaseUrl(env),
     corsOrigin: env.CORS_ORIGIN ?? DEFAULT_CORS_ORIGIN,
+    authRateLimit: {
+      windowMs: Number(env.AUTH_RATE_LIMIT_WINDOW_MS ?? DEFAULT_AUTH_RATE_LIMIT.windowMs),
+      max: Number(env.AUTH_RATE_LIMIT_MAX ?? DEFAULT_AUTH_RATE_LIMIT.max),
+    },
   };
 }
