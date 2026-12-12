@@ -17,7 +17,15 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       include: ['src/**/*.ts'],
-      exclude: ['src/generated/**', 'src/server.ts', 'src/**/*.test.ts'],
+      // Entry points are thin glue: server.ts is smoke-run by hand, seed.ts is tested by spawning it
+      // (a child process, so its coverage is not visible here).
+      exclude: [
+        'src/generated/**',
+        'src/server.ts',
+        'src/seed.ts',
+        'src/**/*.test.ts',
+        'src/types/**',
+      ],
       reporter: ['text', 'html', 'json-summary'],
     },
   },

@@ -23,3 +23,6 @@ npm-debug.log*
 
 # generated Prisma client
 **/src/generated/
+
+# Vitest cache/temp files
+.vitest/
