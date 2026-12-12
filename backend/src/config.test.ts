@@ -60,3 +60,21 @@ describe('loadConfig: CORS origin', () => {
     expect(config).toMatchObject({ corsOrigin: 'https://tickets.example.com' });
   });
 });
+
+describe('loadConfig: auth rate limit', () => {
+  const env = { JWT_SECRET: 'a'.repeat(32) };
+
+  it('allows 20 requests per 15 minutes by default', () => {
+    expect(loadConfig(env)).toMatchObject({ authRateLimit: { windowMs: 15 * 60 * 1000, max: 20 } });
+  });
+
+  it('reads the budget and window from AUTH_RATE_LIMIT_MAX and AUTH_RATE_LIMIT_WINDOW_MS', () => {
+    const config = loadConfig({
+      ...env,
+      AUTH_RATE_LIMIT_MAX: '5',
+      AUTH_RATE_LIMIT_WINDOW_MS: '60000',
+    });
+
+    expect(config).toMatchObject({ authRateLimit: { windowMs: 60_000, max: 5 } });
+  });
+});
