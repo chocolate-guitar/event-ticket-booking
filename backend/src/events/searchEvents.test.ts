@@ -382,3 +382,139 @@ describe('GET /api/events/search: category filter', () => {
     expect(codes(response.body)).toEqual(['C-4']);
   });
 });
+
+describe('GET /api/events/search: date range filter', () => {
+  // The range is inclusive at both ends and exact to the millisecond.
+  const boundary = new Date('2030-03-01T12:00:00.000Z');
+  const around = (offsetMs: number) => new Date(boundary.getTime() + offsetMs);
+
+  beforeEach(async () => {
+    await createEventRow(prisma, { code: 'D-MINUS-1', startsAt: around(-1) });
+    await createEventRow(prisma, { code: 'D-AT', startsAt: around(0) });
+    await createEventRow(prisma, { code: 'D-PLUS-1', startsAt: around(1) });
+  });
+
+  it('dateFrom alone includes an event starting exactly then and later ones, not 1 ms earlier', async () => {
+    const response = await searchEvents({ dateFrom: boundary.toISOString() });
+
+    expect(response.status).toBe(200);
+    expect(codes(response.body)).toEqual(['D-AT', 'D-PLUS-1']);
+    expect(response.body.total).toBe(2);
+  });
+
+  it('dateTo alone includes an event starting exactly then and earlier ones, not 1 ms later', async () => {
+    const response = await searchEvents({ dateTo: boundary.toISOString() });
+
+    expect(response.status).toBe(200);
+    expect(codes(response.body)).toEqual(['D-MINUS-1', 'D-AT']);
+    expect(response.body.total).toBe(2);
+  });
+
+  it('dateFrom and dateTo together form an inclusive range', async () => {
+    const response = await searchEvents({
+      dateFrom: around(-1).toISOString(),
+      dateTo: around(0).toISOString(),
+    });
+
+    expect(codes(response.body)).toEqual(['D-MINUS-1', 'D-AT']);
+  });
+
+  it('accepts equal bounds, which select the events starting at that exact instant', async () => {
+    const response = await searchEvents({
+      dateFrom: boundary.toISOString(),
+      dateTo: boundary.toISOString(),
+    });
+
+    expect(response.status).toBe(200);
+    expect(codes(response.body)).toEqual(['D-AT']);
+  });
+
+  it('reads a timezone offset: 13:00+01:00 is the instant 12:00Z', async () => {
+    const response = await searchEvents({
+      dateFrom: '2030-03-01T13:00:00.000+01:00',
+      dateTo: '2030-03-01T13:00:00.000+01:00',
+    });
+
+    expect(codes(response.body)).toEqual(['D-AT']);
+  });
+
+  it('still returns only upcoming events when dateFrom lies in the past', async () => {
+    await createEventRow(prisma, { code: 'ALREADY-STARTED', startsAt: at(-60_000) });
+    await createEventRow(prisma, { code: 'STARTS-NOW', startsAt: at(0) });
+
+    const response = await searchEvents({ dateFrom: at(-3_600_000).toISOString() });
+
+    expect(codes(response.body)).toEqual(['D-MINUS-1', 'D-AT', 'D-PLUS-1']);
+  });
+
+  it('returns an empty page when no event falls inside the range', async () => {
+    const response = await searchEvents({
+      dateFrom: around(2).toISOString(),
+      dateTo: around(100).toISOString(),
+    });
+
+    expect(response.body).toEqual({ data: [], total: 0, page: 1, limit: 10 });
+  });
+});
+
+describe('GET /api/events/search: invalid dates and date ranges', () => {
+  it.each([
+    ['dateFrom', 'not-a-date'],
+    ['dateFrom', '2030-03-01'],
+    ['dateFrom', '2030-03-01T12:00:00'],
+    ['dateFrom', '2030-02-30T12:00:00Z'],
+    ['dateFrom', '1893500000000'],
+    ['dateFrom', ''],
+    ['dateTo', 'tomorrow'],
+    ['dateTo', '2030-03-01'],
+    ['dateTo', '2030-03-01T12:00:00'],
+    ['dateTo', '2030-02-30T12:00:00Z'],
+    ['dateTo', ''],
+  ])(
+    'answers 400 for %s=%j, naming the parameter (decision 14: ISO 8601 with a timezone)',
+    async (name, value) => {
+      await createEventRow(prisma);
+
+      const response = await searchEvents({ [name]: value });
+
+      expect(response.status).toBe(400);
+      expect(response.body.error.code).toBe('VALIDATION_ERROR');
+      expect(response.body.error.message).toContain(name);
+      expect(response.body.data).toBeUndefined();
+    },
+  );
+
+  it('answers 400 for a repeated dateFrom parameter', async () => {
+    const response = await searchEvents({
+      dateFrom: ['2030-03-01T12:00:00Z', '2030-03-02T12:00:00Z'],
+    });
+
+    expect(response.status).toBe(400);
+    expect(response.body.error.message).toContain('dateFrom');
+  });
+
+  it('answers 400 when dateFrom is after dateTo, even by 1 ms, and names both parameters', async () => {
+    await createEventRow(prisma, { startsAt: new Date('2030-03-01T12:00:00.000Z') });
+
+    const response = await searchEvents({
+      dateFrom: '2030-03-01T12:00:00.001Z',
+      dateTo: '2030-03-01T12:00:00.000Z',
+    });
+
+    expect(response.status).toBe(400);
+    expect(response.body.error.code).toBe('VALIDATION_ERROR');
+    expect(response.body.error.message).toContain('dateFrom');
+    expect(response.body.error.message).toContain('dateTo');
+    expect(response.body.data).toBeUndefined();
+  });
+
+  it('compares instants, not text: an offset can put an earlier-looking time later', async () => {
+    // 10:00-05:00 is 15:00Z, which is after 12:00Z although "10:00" < "12:00" as text.
+    const response = await searchEvents({
+      dateFrom: '2030-03-01T10:00:00-05:00',
+      dateTo: '2030-03-01T12:00:00Z',
+    });
+
+    expect(response.status).toBe(400);
+  });
+});
