@@ -38,7 +38,7 @@ export function toMinorUnits(price: unknown): number {
   return minor;
 }
 
-/** STUB: always returns 0. */
-export function fromMinorUnits(_minor: number): number {
-  return 0;
+/** Converts stored integer minor units (cents) to the decimal price the API returns. */
+export function fromMinorUnits(minor: number): number {
+  return minor / MINOR_UNITS_PER_MAJOR;
 }
