@@ -320,3 +320,41 @@ describe('POST /api/events: seatsAvailable', () => {
     expect(response.body.seatsAvailable).toBe(seats);
   });
 });
+
+describe('POST /api/events: startsAt format', () => {
+  // A date without a timezone would be read in the server's local zone, so the event would start at a
+  // different instant on a different machine. Only a full ISO 8601 date-time with Z or an offset is accepted.
+  it.each([
+    ['not a date at all', 'not-a-date'],
+    ['empty', ''],
+    ['a number of milliseconds', 1_896_000_000_000],
+    ['a date without a time', '2030-02-01'],
+    ['a date-time without a timezone', '2030-02-01T19:00:00'],
+    ['an impossible date', '2030-13-45T19:00:00Z'],
+    ['null', null],
+    ['missing', undefined],
+  ])(
+    'answers 400 explaining the format when startsAt is %s, and stores nothing',
+    async (_label, startsAt) => {
+      const response = await request(app)
+        .post('/api/events')
+        .set('Authorization', admin.authorization)
+        .send(validEventBody({ startsAt }));
+
+      expect(response.status).toBe(400);
+      expect(response.body.error.code).toBe('VALIDATION_ERROR');
+      expect(response.body.error.message).toMatch(/^startsAt: .*ISO 8601/);
+      expect(await countEvents()).toBe(0);
+    },
+  );
+
+  it('accepts a timezone offset and stores the same instant in UTC', async () => {
+    const response = await request(app)
+      .post('/api/events')
+      .set('Authorization', admin.authorization)
+      .send(validEventBody({ startsAt: '2030-02-01T19:00:00+05:30' }));
+
+    expect(response.status).toBe(201);
+    expect(response.body.startsAt).toBe('2030-02-01T13:30:00.000Z');
+  });
+});
