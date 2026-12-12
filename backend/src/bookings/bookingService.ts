@@ -1,6 +1,7 @@
 import { EventNotFoundError } from '../events/errors.js';
 import type { EventRepository } from '../events/eventRepository.js';
 import type { Clock } from '../shared/clock.js';
+import { EventStartedError } from './errors.js';
 import { toPublicBooking, type PublicBooking } from './booking.js';
 import type { BookingRepository } from './bookingRepository.js';
 
@@ -18,13 +19,18 @@ export class BookingService {
    * @param eventId the event to book
    * @param tickets how many tickets
    * @throws EventNotFoundError when no event has this id
+   * @throws EventStartedError when the event has started (startsAt <= now)
    */
   async book(userId: string, eventId: string, tickets: number): Promise<PublicBooking> {
-    if (!(await this.events.findById(eventId))) {
+    const event = await this.events.findById(eventId);
+    if (!event) {
       throw new EventNotFoundError();
     }
-    return toPublicBooking(
-      await this.bookings.book({ userId, eventId, tickets, bookedAt: this.clock.now() }),
-    );
+    const bookedAt = this.clock.now();
+    // The instant an event begins counts as started, so equal to now is refused too (decision 1c).
+    if (event.startsAt.getTime() <= bookedAt.getTime()) {
+      throw new EventStartedError();
+    }
+    return toPublicBooking(await this.bookings.book({ userId, eventId, tickets, bookedAt }));
   }
 }
