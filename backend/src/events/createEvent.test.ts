@@ -358,3 +358,34 @@ describe('POST /api/events: startsAt format', () => {
     expect(response.body.startsAt).toBe('2030-02-01T13:30:00.000Z');
   });
 });
+
+describe('POST /api/events: no events in the past', () => {
+  // Design decisions 1c and 5: an event may only be created if it starts strictly after "now".
+  const now = new Date('2030-01-01T10:00:00.000Z');
+  const at = (offsetMs: number) => new Date(now.getTime() + offsetMs).toISOString();
+
+  it.each([
+    ['1 ms before now', -1],
+    ['exactly now', 0],
+    ['a year ago', -365 * 24 * 60 * 60 * 1000],
+  ])('answers 400 when startsAt is %s, and stores nothing', async (_label, offsetMs) => {
+    const response = await request(app)
+      .post('/api/events')
+      .set('Authorization', admin.authorization)
+      .send(validEventBody({ startsAt: at(offsetMs) }));
+
+    expect(response.status).toBe(400);
+    expect(response.body.error.code).toBe('EVENT_IN_THE_PAST');
+    expect(await countEvents()).toBe(0);
+  });
+
+  it('accepts a start 1 ms after now', async () => {
+    const response = await request(app)
+      .post('/api/events')
+      .set('Authorization', admin.authorization)
+      .send(validEventBody({ startsAt: at(1) }));
+
+    expect(response.status).toBe(201);
+    expect(response.body.startsAt).toBe(at(1));
+  });
+});
