@@ -1,0 +1,43 @@
+import request from 'supertest';
+import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { createTestApp } from '../../test/helpers/app.js';
+import { createUserAndLogin, type LoggedInUser } from '../../test/helpers/auth.js';
+import { FakeClock } from '../../test/helpers/clock.js';
+import { createTestPrisma, resetDatabase } from '../../test/helpers/db.js';
+import { createEventRow } from '../../test/helpers/events.js';
+
+const prisma = createTestPrisma();
+const now = new Date('2030-01-01T10:00:00.000Z');
+const clock = new FakeClock(now);
+const app = createTestApp(prisma, { clock });
+
+let admin: LoggedInUser;
+
+beforeEach(async () => {
+  await resetDatabase(prisma);
+  clock.set(now);
+  admin = await createUserAndLogin(app, prisma, 'ADMIN');
+});
+
+afterAll(async () => {
+  await prisma.$disconnect();
+});
+
+function deleteEvent(id: string, authorization = admin.authorization) {
+  return request(app).delete(`/api/events/${id}`).set('Authorization', authorization);
+}
+
+describe('DELETE /api/events/:id', () => {
+  it('lets an admin delete an event that has no bookings: 204 with no body, and only that row is gone', async () => {
+    const doomed = await createEventRow(prisma, { code: 'DOOMED' });
+    const bystander = await createEventRow(prisma, { code: 'BYSTANDER' });
+
+    const response = await deleteEvent(doomed.id);
+
+    expect(response.status).toBe(204);
+    expect(response.body).toEqual({});
+    expect(response.text).toBe('');
+    expect(await prisma.event.findUnique({ where: { id: doomed.id } })).toBeNull();
+    expect(await prisma.event.findUnique({ where: { id: bystander.id } })).not.toBeNull();
+  });
+});
