@@ -119,3 +119,16 @@ describe('PUT /api/events/:id: unknown event', () => {
     );
   });
 });
+
+describe('PUT /api/events/:id: malformed id', () => {
+  // An id that is not a UUID cannot belong to any event, so it gets the same 404 as an unknown one.
+  it.each(['not-a-uuid', '123', 'abc-def'])(
+    'answers 404 for the id "%s", not a server error',
+    async (id) => {
+      const response = await updateEvent(id, { name: 'Ghost' });
+
+      expect(response.status).toBe(404);
+      expect(response.body.error.code).toBe('EVENT_NOT_FOUND');
+    },
+  );
+});
