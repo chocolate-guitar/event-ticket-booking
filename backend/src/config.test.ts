@@ -12,3 +12,25 @@ describe('loadConfig: JWT_SECRET', () => {
     );
   });
 });
+
+describe('loadConfig: other settings', () => {
+  const env = { JWT_SECRET: 'a'.repeat(32) };
+
+  it('accepts a 32-character JWT_SECRET and applies the defaults', () => {
+    const config = loadConfig(env);
+
+    expect(config.port).toBe(3000);
+    expect(config.databaseUrl).toBe('postgresql://postgres:postgres@localhost:5433/event_booking');
+  });
+
+  it('reads PORT and DATABASE_URL from the environment', () => {
+    const config = loadConfig({
+      ...env,
+      PORT: '4100',
+      DATABASE_URL: 'postgresql://u:p@db.internal:5432/custom',
+    });
+
+    expect(config.port).toBe(4100);
+    expect(config.databaseUrl).toBe('postgresql://u:p@db.internal:5432/custom');
+  });
+});
