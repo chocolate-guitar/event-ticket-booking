@@ -12,7 +12,10 @@ CREATE TABLE "bookings" (
     "status" "booking_status" NOT NULL DEFAULT 'CONFIRMED',
     "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
-    CONSTRAINT "bookings_pkey" PRIMARY KEY ("id")
+    CONSTRAINT "bookings_pkey" PRIMARY KEY ("id"),
+    -- Hand-edited (Prisma's schema cannot express CHECK): a booking of zero or negative tickets
+    -- would hand seats back to the event for free, so the database refuses it as a last defence.
+    CONSTRAINT "bookings_tickets_at_least_one" CHECK ("tickets" >= 1)
 );
 
 -- CreateIndex
