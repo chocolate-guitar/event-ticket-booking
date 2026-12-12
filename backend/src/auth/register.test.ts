@@ -18,6 +18,13 @@ afterAll(async () => {
 });
 
 describe('POST /api/auth/register', () => {
+  it('hashes with the cost from the config, which is the cheap one (4) in the test environment', async () => {
+    await request(app).post('/api/auth/register').send(validBody);
+
+    const stored = await prisma.user.findFirstOrThrow();
+    expect(stored.passwordHash).toMatch(/^\$2[aby]\$04\$/);
+  });
+
   it('creates the user and returns 201 with id, name and email but no password hash', async () => {
     const response = await request(app).post('/api/auth/register').send(validBody);
 
