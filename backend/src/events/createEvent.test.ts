@@ -175,3 +175,30 @@ describe('POST /api/events: duplicate codes', () => {
     expect(await countEvents()).toBe(1);
   });
 });
+
+describe('POST /api/events: required text fields', () => {
+  const fields = ['code', 'name', 'venue', 'category'];
+  const badValues: [string, unknown][] = [
+    ['missing', undefined], // JSON drops undefined, so the key is absent from the body
+    ['empty', ''],
+    ['only spaces', '   '],
+    ['a number', 42],
+    ['null', null],
+  ];
+  const cases = fields.flatMap((field) => badValues.map(([label, value]) => [field, label, value]));
+
+  it.each(cases)(
+    'answers 400 naming %s when it is %s, and stores nothing',
+    async (field, _label, value) => {
+      const response = await request(app)
+        .post('/api/events')
+        .set('Authorization', admin.authorization)
+        .send(validEventBody({ [field as string]: value }));
+
+      expect(response.status).toBe(400);
+      expect(response.body.error.code).toBe('VALIDATION_ERROR');
+      expect(response.body.error.message).toContain(`${field as string}:`);
+      expect(await countEvents()).toBe(0);
+    },
+  );
+});
