@@ -39,7 +39,7 @@ npm run test:watch                   # TDD loop
 npm run test:coverage                # coverage report
 npm run lint && npm run typecheck
 npx prisma migrate dev               # create/apply migrations on the dev database
-npm run seed                         # create the admin from ADMIN_EMAIL / ADMIN_PASSWORD (arrives in Phase 1)
+npm run seed                         # create the admin from ADMIN_EMAIL / ADMIN_PASSWORD
 
 # frontend/
 npm run dev | npm test | npm run test:coverage | npm run build
