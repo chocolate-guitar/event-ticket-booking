@@ -127,6 +127,7 @@ The Vitest scripts pass `--configLoader bundle` (it avoids a Vite warning about 
    | 404 | Not found | unknown event or booking |
    | 409 | Conflict | duplicate event code; duplicate email on register; cancelling twice; deleting an event that has bookings |
    | 422 | Business-rule violation | more tickets than seats left (including sold out); booking a past event; cancelling after the event has started |
+| 429 | Too many requests | more than the allowed number of requests to `/api/auth` in the window (decision 25) |
 
    Every failed booking leaves seats untouched and creates no booking row. Each case above has its own test.
 
@@ -195,6 +196,12 @@ The Vitest scripts pass `--configLoader bundle` (it avoids a Vite warning about 
 24. **Cancel and the seat ceiling; the start check lives in the update (Phase 6).** Refines decisions 9, 20 and 23.
     - A cancel always succeeds when its checks pass, even if it takes `seatsAvailable` above 1,000,000. The 1,000,000 ceiling (decisions 13 and 20) applies only to admin input (create and add-seats), never to seats coming back from a cancellation. Giving seats back cannot be refused: the customer must not be stuck with a booking they may not cancel. The cancel increment has no ceiling condition.
     - The `startsAt` check is part of the conditional update itself, for booking and for cancel, not only a read in the service. Booking updates the event `WHERE seats_available >= n AND starts_at > bookedAt`; cancel updates the booking `WHERE status = 'CONFIRMED'` and only when its event has `starts_at > cancelledAt`. A start time that passes between the service's read and the write is therefore still refused (422), and the service's earlier read exists only to give the documented check order and fast refusals. When the conditional update matches no row, the repository reads the row again inside the same transaction to say why (not found, already cancelled, started, not enough seats).
+
+25. **Cancel, my bookings and hardening (Phases 6 and 7).** Refines decisions 2, 9 and 24.
+    - `POST /api/bookings/:id/cancel` answers 200 with `{ id, userId, eventId, tickets, price, totalPrice, status, bookedAt }` (the same shape as booking, `status` `CANCELLED`). Check order: 401, 404 `BOOKING_NOT_FOUND` (unknown or non-UUID id), 403 `FORBIDDEN`, 409 `BOOKING_ALREADY_CANCELLED`, 422 `CANCELLATION_CLOSED` (`startsAt <= now`), then the atomic update of decisions 9 and 24. Admins have no special right to cancel: only the owner can.
+    - `GET /api/bookings/me` (token needed) returns `{ data, total, page, limit }`, newest booking first (ties by id), paginated like the other lists. Each item is `{ id, tickets, price, totalPrice, status, bookedAt, event: { id, code, name, venue, startsAt }, canCancel }`. `canCancel` is true when the status is CONFIRMED and `event.startsAt > now` (the `Clock`), the same rule cancel applies. Cancelled bookings are included. The route is registered before any `/:id` route.
+    - Hardening: `helmet()` on every response; CORS allows exactly one origin from `CORS_ORIGIN` (default `http://localhost:5173`) and sends no CORS headers to any other origin, and preflights are answered before the token check; `/api/auth` is rate limited to `AUTH_RATE_LIMIT_MAX` requests per `AUTH_RATE_LIMIT_WINDOW_MS` per client (default 20 per 15 minutes), answering 429 `RATE_LIMITED` with `Retry-After`. The limit is off under `NODE_ENV=test` (decision 12); the rate-limit test turns it on explicitly. Startup validation of every variable is still not done.
+    - Concurrency tests for cancelling hold a row lock on the booking, start two cancels with `Promise.all`, wait until two database sessions are blocked on it, then release it (`test/helpers/rowLock.ts`). A plain `Promise.all` did not catch a naive read-then-write cancel; this does.
 
 ## Phases
 
