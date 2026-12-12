@@ -154,3 +154,26 @@ describe('POST /api/bookings/:id/cancel: event started', () => {
     await expectUntouched(booking, event);
   });
 });
+
+describe('POST /api/bookings/:id/cancel: check order (decision 9)', () => {
+  it('answers 409, not 422, for an already cancelled booking of an event that has started', async () => {
+    const { event, booking } = await bookedEvent({ startsInMs: -60_000 });
+    await prisma.booking.update({ where: { id: booking.id }, data: { status: 'CANCELLED' } });
+
+    const response = await cancel(booking.id, owner.authorization);
+
+    expect(response.status).toBe(409);
+    expect(response.body.error.code).toBe('BOOKING_ALREADY_CANCELLED');
+    await expectUntouched({ id: booking.id, status: 'CANCELLED' }, event);
+  });
+
+  it('answers 403, not 422, for someone else\'s booking of an event that has started', async () => {
+    const { event, booking } = await bookedEvent({ startsInMs: -60_000 });
+    const stranger = await createUserAndLogin(app, prisma, 'USER', 'stranger@example.com');
+
+    const response = await cancel(booking.id, stranger.authorization);
+
+    expect(response.status).toBe(403);
+    await expectUntouched(booking, event);
+  });
+});
