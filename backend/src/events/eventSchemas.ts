@@ -103,6 +103,9 @@ export const updateEventSchema = z
     message: 'Send at least one field to change',
   });
 
+/** The body of POST /api/events/:id/add-seats. */
+export const addSeatsSchema = z.object({ seats: z.number() });
+
 export type UpdateEventInput = z.infer<typeof updateEventSchema>;
 
 export type CreateEventInput = z.infer<typeof createEventSchema>;

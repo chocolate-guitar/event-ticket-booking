@@ -96,6 +96,14 @@ export class InMemoryEventRepository implements EventRepository {
     if (current) this.events.set(id, { ...current, seatsAvailable });
   }
 
+  async addSeats(id: string, seats: number): Promise<Event | null> {
+    const current = this.events.get(id);
+    if (!current) return null;
+    const updated = { ...current, seatsAvailable: current.seatsAvailable + seats };
+    this.events.set(id, updated);
+    return updated;
+  }
+
   async hasBookings(eventId: string): Promise<boolean> {
     return this.eventIdsWithBookings.has(eventId);
   }

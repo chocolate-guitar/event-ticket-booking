@@ -5,6 +5,7 @@ import { bookEventSchema } from '../bookings/bookingSchemas.js';
 import type { BookingService } from '../bookings/bookingService.js';
 import { parsePagination } from '../shared/pagination.js';
 import {
+  addSeatsSchema,
   createEventSchema,
   parseEventId,
   searchEventsSchema,
@@ -48,6 +49,11 @@ export function createEventsRouter(
     const { tickets } = bookEventSchema.parse(req.body);
     const booking = await bookingService.book(req.user!.id, parseEventId(req.params.id), tickets);
     res.status(201).json(booking);
+  });
+
+  router.post('/:id/add-seats', requireRole('ADMIN'), async (req, res) => {
+    const { seats } = addSeatsSchema.parse(req.body);
+    res.json(await eventService.addSeats(parseEventId(req.params.id), seats));
   });
 
   router.delete('/:id', requireRole('ADMIN'), async (req, res) => {

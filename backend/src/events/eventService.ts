@@ -88,6 +88,17 @@ export class EventService {
   }
 
   /**
+   * Adds seats to an event. The seat count only ever changes through bookings, cancellations and
+   * this method (decision 3).
+   * @param id the event to add seats to
+   * @param seats how many seats to add
+   * @returns the event with its new seat count
+   */
+  async addSeats(id: string, seats: number): Promise<PublicEvent> {
+    return toPublicEvent((await this.events.addSeats(id, seats))!);
+  }
+
+  /**
    * Deletes an event that has no bookings (decision 11). The check is made here, in the service, so
    * the rule is stated in code and not left to a database error.
    * @param id the event to delete

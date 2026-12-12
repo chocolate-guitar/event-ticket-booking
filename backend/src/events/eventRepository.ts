@@ -37,6 +37,8 @@ export interface EventRepository {
   hasBookings(eventId: string): Promise<boolean>;
   /** Removes the event with this id. Returns false when there was no such event. */
   delete(id: string): Promise<boolean>;
+  /** Adds seats to the event with this id in one atomic step. Returns it, or null if there is none. */
+  addSeats(id: string, seats: number): Promise<Event | null>;
   /** Applies the changes to the event with this id and returns it, or null if there is none. */
   update(id: string, changes: EventChanges): Promise<Event | null>;
   /**
@@ -131,6 +133,22 @@ export class PrismaEventRepository implements EventRepository {
         if (error.code === 'P2003') {
           throw new EventHasBookingsError();
         }
+      }
+      throw error;
+    }
+  }
+
+  async addSeats(id: string, seats: number): Promise<Event | null> {
+    try {
+      // An increment is computed by the database on the row it locks, so simultaneous adds and
+      // bookings never overwrite each other's change.
+      return await this.prisma.event.update({
+        where: { id },
+        data: { seatsAvailable: { increment: seats } },
+      });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') {
+        return null;
       }
       throw error;
     }
