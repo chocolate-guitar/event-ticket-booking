@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { InvalidMoneyError, toMinorUnits } from './money.js';
+import { fromMinorUnits, InvalidMoneyError, toMinorUnits } from './money.js';
 
 describe('toMinorUnits', () => {
   // Several of these are the classic float traps: 0.29 * 100 is 28.999999999999996 and
@@ -73,5 +73,19 @@ describe('toMinorUnits maximum', () => {
 
   it.each([1_000_000.01, 1_000_001, 99_999_999])('rejects %s, above the maximum', (price) => {
     expect(() => toMinorUnits(price)).toThrow(InvalidMoneyError);
+  });
+});
+
+describe('fromMinorUnits', () => {
+  it.each([
+    [1999, 19.99],
+    [29, 0.29],
+    [5, 0.05],
+    [550, 5.5],
+    [100, 1],
+    [100_000_000, 1_000_000],
+    [0, 0],
+  ])('converts %s minor units to the price %s', (minor, price) => {
+    expect(fromMinorUnits(minor)).toBe(price);
   });
 });
