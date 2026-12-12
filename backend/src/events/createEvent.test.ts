@@ -72,4 +72,29 @@ describe('POST /api/events: authentication', () => {
     expect(response.body.error.code).toBe('UNAUTHENTICATED');
     expect(await countEvents()).toBe(0);
   });
+
+  it('answers 401 for a token that is not a valid JWT, and stores nothing', async () => {
+    const response = await request(app)
+      .post('/api/events')
+      .set('Authorization', 'Bearer not.a.token')
+      .send(validEventBody());
+
+    expect(response.status).toBe(401);
+    expect(await countEvents()).toBe(0);
+  });
+
+  it('answers 401 for an expired token, judged by the injected clock, and stores nothing', async () => {
+    clock.advance(60 * 60 * 1000 + 1000); // the token lives for one hour
+    try {
+      const response = await request(app)
+        .post('/api/events')
+        .set('Authorization', admin.authorization)
+        .send(validEventBody());
+
+      expect(response.status).toBe(401);
+      expect(await countEvents()).toBe(0);
+    } finally {
+      clock.set(new Date('2030-01-01T10:00:00.000Z'));
+    }
+  });
 });
