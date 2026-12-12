@@ -1,5 +1,5 @@
 import { InvalidCredentialsError } from './errors.js';
-import type { RegisterInput } from './authSchemas.js';
+import type { LoginInput, RegisterInput } from './authSchemas.js';
 import type { PasswordHasher } from './passwordHasher.js';
 import type { TokenService } from './tokenService.js';
 import { toPublicUser, type PublicUser } from './user.js';

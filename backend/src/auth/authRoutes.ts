@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { registerSchema } from './authSchemas.js';
+import { loginSchema, registerSchema } from './authSchemas.js';
 import type { AuthService } from './authService.js';
 
 export function createAuthRouter(authService: AuthService): Router {
@@ -11,7 +11,7 @@ export function createAuthRouter(authService: AuthService): Router {
   });
 
   router.post('/login', async (req, res) => {
-    res.json(await authService.login(req.body));
+    res.json(await authService.login(loginSchema.parse(req.body)));
   });
 
   return router;
