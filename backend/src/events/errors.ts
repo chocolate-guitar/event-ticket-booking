@@ -13,3 +13,10 @@ export class EventInThePastError extends AppError {
     super(400, 'EVENT_IN_THE_PAST', 'An event must start in the future');
   }
 }
+
+/** 404: there is no event with this id. */
+export class EventNotFoundError extends AppError {
+  constructor() {
+    super(404, 'EVENT_NOT_FOUND', 'Event not found');
+  }
+}

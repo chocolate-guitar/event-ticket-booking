@@ -1,6 +1,6 @@
 import type { Clock } from '../shared/clock.js';
 import type { Pagination } from '../shared/pagination.js';
-import { EventInThePastError } from './errors.js';
+import { EventInThePastError, EventNotFoundError } from './errors.js';
 import { toPublicEvent, type PublicEvent } from './event.js';
 import type { EventRepository } from './eventRepository.js';
 import type { CreateEventInput, UpdateEventInput } from './eventSchemas.js';
@@ -55,8 +55,13 @@ export class EventService {
    * @param id the event to change
    * @param input the validated changes, with any price already in minor units
    * @returns the event after the change, in its public form
+   * @throws EventNotFoundError when no event has this id
    */
   async update(id: string, input: UpdateEventInput): Promise<PublicEvent> {
-    return toPublicEvent(await this.events.update(id, input));
+    const updated = await this.events.update(id, input);
+    if (!updated) {
+      throw new EventNotFoundError();
+    }
+    return toPublicEvent(updated);
   }
 }

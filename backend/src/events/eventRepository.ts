@@ -13,8 +13,8 @@ export type EventChanges = Partial<
 /** All event persistence goes through this interface so services can be tested with fakes. */
 export interface EventRepository {
   create(newEvent: NewEvent): Promise<Event>;
-  /** Applies the changes to the event with this id and returns it. */
-  update(id: string, changes: EventChanges): Promise<Event>;
+  /** Applies the changes to the event with this id and returns it, or null if there is none. */
+  update(id: string, changes: EventChanges): Promise<Event | null>;
   /**
    * One page of the events that start strictly after the given instant, soonest first, plus how
    * many events match in total.
@@ -47,8 +47,16 @@ export class PrismaEventRepository implements EventRepository {
     return { events, total };
   }
 
-  update(id: string, changes: EventChanges): Promise<Event> {
-    return this.prisma.event.update({ where: { id }, data: changes });
+  async update(id: string, changes: EventChanges): Promise<Event | null> {
+    try {
+      return await this.prisma.event.update({ where: { id }, data: changes });
+    } catch (error) {
+      // P2025: no row matched the id. That is an answer ("no such event"), not a failure.
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') {
+        return null;
+      }
+      throw error;
+    }
   }
 
   async create(newEvent: NewEvent): Promise<Event> {
