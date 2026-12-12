@@ -17,7 +17,8 @@ export class PrismaEventRepository implements EventRepository {
   listStartingAfter(instant: Date): Promise<Event[]> {
     return this.prisma.event.findMany({
       where: { startsAt: { gt: instant } },
-      orderBy: { startsAt: 'asc' },
+      // Code is unique, so (startsAt, code) is a total order and pages are stable.
+      orderBy: [{ startsAt: 'asc' }, { code: 'asc' }],
     });
   }
 
