@@ -25,9 +25,9 @@ export class AuthService {
     email: string;
     password: string;
   }): Promise<{ token: string; user: PublicUser }> {
-    // Unknown-email handling arrives with its own test; until then this assumes the user exists.
-    const user = (await this.users.findByEmail(input.email))!;
-    if (!(await this.hasher.verify(input.password, user.passwordHash))) {
+    const user = await this.users.findByEmail(input.email);
+    // Same error for "no such user" and "wrong password" so emails cannot be enumerated.
+    if (!user || !(await this.hasher.verify(input.password, user.passwordHash))) {
       throw new InvalidCredentialsError();
     }
     return { token: await this.tokens.issue(user), user: toPublicUser(user) };
