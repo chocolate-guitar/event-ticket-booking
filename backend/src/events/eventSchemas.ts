@@ -95,7 +95,11 @@ export const updateEventSchema = z
   .transform(({ price, seats: _seats, seatsAvailable: _seatsAvailable, ...rest }) => ({
     ...rest,
     ...(price === undefined ? {} : { priceMinor: price }),
-  }));
+  }))
+  // An update that names no known field would silently do nothing, which hides a client mistake.
+  .refine((changes) => Object.keys(changes).length > 0, {
+    message: 'Send at least one field to change',
+  });
 
 export type UpdateEventInput = z.infer<typeof updateEventSchema>;
 
