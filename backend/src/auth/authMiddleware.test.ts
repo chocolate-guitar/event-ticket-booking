@@ -1,13 +1,14 @@
 import express, { type Express } from 'express';
 import request from 'supertest';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { TEST_JWT_SECRET } from '../../test/helpers/app.js';
 import { FakeClock } from '../../test/helpers/clock.js';
 import { errorHandler } from '../http/errorHandler.js';
 import { authenticate } from './authMiddleware.js';
 import { TokenService } from './tokenService.js';
 
-const clock = new FakeClock(new Date('2030-01-01T10:00:00.000Z'));
+const START = new Date('2030-01-01T10:00:00.000Z');
+const clock = new FakeClock(START);
 const tokens = new TokenService(TEST_JWT_SECRET, 3600, clock);
 
 /** A tiny app with one protected route, so the middleware is tested on its own. */
@@ -25,6 +26,8 @@ function validToken(): Promise<string> {
 }
 
 describe('authenticate', () => {
+  beforeEach(() => clock.set(START));
+
   it('rejects a request without an Authorization header with 401', async () => {
     const response = await request(buildApp()).get('/protected');
 
@@ -86,5 +89,28 @@ describe('authenticate', () => {
       .set('Authorization', `Bearer ${token}`);
 
     expect(response.status).toBe(401);
+  });
+
+  describe('expiry (tokens last 3600 seconds, time comes from the injected Clock)', () => {
+    async function getWithTokenIssuedAtStart(secondsLater: number) {
+      const token = await validToken();
+      clock.advance(secondsLater * 1000);
+      return request(buildApp()).get('/protected').set('Authorization', `Bearer ${token}`);
+    }
+
+    it('still accepts the token one second before it expires', async () => {
+      expect((await getWithTokenIssuedAtStart(3599)).status).toBe(200);
+    });
+
+    it('rejects the token at the exact second it expires', async () => {
+      const response = await getWithTokenIssuedAtStart(3600);
+
+      expect(response.status).toBe(401);
+      expect(response.body.error.message).toBe('Invalid or expired token');
+    });
+
+    it('rejects the token long after it expired', async () => {
+      expect((await getWithTokenIssuedAtStart(24 * 3600)).status).toBe(401);
+    });
   });
 });
