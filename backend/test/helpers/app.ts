@@ -17,7 +17,7 @@ export function createTestApp(
   prisma: PrismaClient,
   { clock = systemClock }: TestAppOptions = {},
 ): Express {
-  const config = loadConfig({ JWT_SECRET: TEST_JWT_SECRET });
+  const config = loadConfig({ JWT_SECRET: TEST_JWT_SECRET, NODE_ENV: 'test' });
   return createApp({
     isDatabaseUp: async () => true,
     apiRoutes: buildApiRoutes({ prisma, config, clock }),

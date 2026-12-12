@@ -22,7 +22,7 @@ export function buildApiRoutes({ prisma, config, clock }: ContainerOptions): Api
   const tokens = new TokenService(config.jwtSecret, config.jwtExpiresInSeconds, clock);
   const authService = new AuthService(
     new PrismaUserRepository(prisma),
-    new BcryptPasswordHasher(),
+    new BcryptPasswordHasher(config.bcryptRounds),
     tokens,
   );
   return [{ path: '/auth', router: createAuthRouter(authService) }];
