@@ -2,6 +2,12 @@
  * The only place that reads process.env. Kept deliberately small for now;
  * startup validation of every variable is added in the hardening phase.
  */
+/** A fixed-window limit: at most `max` requests per client in each `windowMs` milliseconds. */
+export interface RateLimitConfig {
+  windowMs: number;
+  max: number;
+}
+
 export interface AppConfig {
   port: number;
   databaseUrl: string;

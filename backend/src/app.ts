@@ -1,4 +1,5 @@
 import express, { type Express, type Router } from 'express';
+import type { RateLimitConfig } from './config.js';
 import type { DatabaseProbe } from './db/databaseProbe.js';
 import { errorHandler } from './http/errorHandler.js';
 
@@ -7,6 +8,10 @@ export interface AppDependencies {
   isDatabaseUp: DatabaseProbe;
   /** Feature routers, each mounted under /api<path>. */
   apiRoutes?: ApiRoute[];
+  /** The one browser origin allowed to call the API (the frontend). Without it no origin is allowed. */
+  corsOrigin?: string;
+  /** Limits requests to /api/auth. Without it there is no limit (tests switch it off this way). */
+  authRateLimit?: RateLimitConfig;
 }
 
 export interface ApiRoute {
