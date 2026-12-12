@@ -1,0 +1,63 @@
+import request from 'supertest';
+import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { createTestApp } from '../../test/helpers/app.js';
+import { createUserAndLogin, type LoggedInUser } from '../../test/helpers/auth.js';
+import { createBookingRow } from '../../test/helpers/bookings.js';
+import { FakeClock } from '../../test/helpers/clock.js';
+import { createTestPrisma, resetDatabase } from '../../test/helpers/db.js';
+import { createEventRow } from '../../test/helpers/events.js';
+
+const prisma = createTestPrisma();
+const now = new Date('2030-01-01T10:00:00.000Z');
+const clock = new FakeClock(now);
+const app = createTestApp(prisma, { clock });
+
+let owner: LoggedInUser;
+
+beforeEach(async () => {
+  await resetDatabase(prisma);
+  clock.set(now);
+  owner = await createUserAndLogin(app, prisma, 'USER', 'owner@example.com');
+});
+
+afterAll(async () => {
+  await prisma.$disconnect();
+});
+
+function cancel(bookingId: string, authorization?: string) {
+  const call = request(app).post(`/api/bookings/${bookingId}/cancel`);
+  return authorization === undefined ? call : call.set('Authorization', authorization);
+}
+
+/** A confirmed booking of `tickets` seats on an event that starts `startsInMs` after the clock. */
+async function bookedEvent({ tickets = 2, seatsAvailable = 8, startsInMs = 60_000 } = {}) {
+  const event = await createEventRow(prisma, {
+    seatsAvailable,
+    startsAt: new Date(now.getTime() + startsInMs),
+  });
+  const booking = await createBookingRow(prisma, owner.id, event.id, { tickets });
+  return { event, booking };
+}
+
+/** Every failed cancel must leave the booking and the seats exactly as they were (CLAUDE.md rule 3). */
+async function expectUntouched(
+  booking: { id: string; status: string },
+  event: { id: string; seatsAvailable: number },
+) {
+  const bookingAfter = await prisma.booking.findUniqueOrThrow({ where: { id: booking.id } });
+  const eventAfter = await prisma.event.findUniqueOrThrow({ where: { id: event.id } });
+  expect(bookingAfter.status).toBe(booking.status);
+  expect(eventAfter.seatsAvailable).toBe(event.seatsAvailable);
+}
+
+describe('POST /api/bookings/:id/cancel: authentication', () => {
+  it('answers 401 without a token, and changes nothing', async () => {
+    const { event, booking } = await bookedEvent();
+
+    const response = await cancel(booking.id);
+
+    expect(response.status).toBe(401);
+    expect(response.body.error.code).toBe('UNAUTHENTICATED');
+    await expectUntouched(booking, event);
+  });
+});
