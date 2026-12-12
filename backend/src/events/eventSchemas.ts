@@ -17,10 +17,6 @@ const priceSchema = z.unknown().transform((value, ctx) => {
   }
 });
 
-/**
- * Codes are normalised here, once, before any uniqueness check, so " con-001 " and "CON-001"
- * are the same code everywhere (create, update, duplicate detection).
- */
 const MAX_CODE_LENGTH = 50;
 const MAX_NAME_LENGTH = 200;
 const MAX_VENUE_LENGTH = 200;
@@ -28,6 +24,10 @@ const MAX_CATEGORY_LENGTH = 100;
 /** A sanity ceiling, far below the 32-bit column limit, so a typo cannot overflow the database. */
 export const MAX_SEATS = 1_000_000;
 
+/**
+ * Codes are normalised here, once, before any uniqueness check, so " con-001 " and "CON-001"
+ * are the same code everywhere (create, update, duplicate detection).
+ */
 export const eventCodeSchema = z
   .string()
   .trim()
@@ -43,22 +43,28 @@ const requiredText = (label: string, maxLength: number) =>
     .min(1, `${label} is required`)
     .max(maxLength, `${label} must be at most ${maxLength} characters`);
 
+/** The rules for each field an admin can set on an event, shared by create and update. */
+const eventDetailFields = {
+  code: eventCodeSchema,
+  name: requiredText('Name', MAX_NAME_LENGTH),
+  venue: requiredText('Venue', MAX_VENUE_LENGTH),
+  category: requiredText('Category', MAX_CATEGORY_LENGTH),
+  // Requires a timezone (Z or an offset): without one the same text means different instants on
+  // different machines. The message shows a valid example so the client can fix it.
+  startsAt: z.iso
+    .datetime({
+      offset: true,
+      error:
+        'Start time must be an ISO 8601 date and time with a timezone, e.g. 2030-02-01T19:00:00Z',
+    })
+    .transform((text) => new Date(text)),
+  price: priceSchema,
+};
+
 export const createEventSchema = z
   .object({
-    code: eventCodeSchema,
-    name: requiredText('Name', MAX_NAME_LENGTH),
-    venue: requiredText('Venue', MAX_VENUE_LENGTH),
-    category: requiredText('Category', MAX_CATEGORY_LENGTH),
-    // Requires a timezone (Z or an offset): without one the same text means different instants on
-    // different machines. The message shows a valid example so the client can fix it.
-    startsAt: z.iso
-      .datetime({
-        offset: true,
-        error:
-          'Start time must be an ISO 8601 date and time with a timezone, e.g. 2030-02-01T19:00:00Z',
-      })
-      .transform((text) => new Date(text)),
-    price: priceSchema,
+    ...eventDetailFields,
+    // Only create sets the initial seats; afterwards they change through bookings (decision 3).
     seatsAvailable: z
       .number()
       .int('Seats must be a whole number')
