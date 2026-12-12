@@ -13,6 +13,7 @@ export type EventChanges = Partial<
 /** All event persistence goes through this interface so services can be tested with fakes. */
 export interface EventRepository {
   create(newEvent: NewEvent): Promise<Event>;
+  findById(id: string): Promise<Event | null>;
   /** Applies the changes to the event with this id and returns it, or null if there is none. */
   update(id: string, changes: EventChanges): Promise<Event | null>;
   /**
@@ -45,6 +46,10 @@ export class PrismaEventRepository implements EventRepository {
       this.prisma.event.count({ where }),
     ]);
     return { events, total };
+  }
+
+  findById(id: string): Promise<Event | null> {
+    return this.prisma.event.findUnique({ where: { id } });
   }
 
   async update(id: string, changes: EventChanges): Promise<Event | null> {

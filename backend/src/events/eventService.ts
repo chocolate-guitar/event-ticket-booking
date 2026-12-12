@@ -56,8 +56,21 @@ export class EventService {
    * @param input the validated changes, with any price already in minor units
    * @returns the event after the change, in its public form
    * @throws EventNotFoundError when no event has this id
+   * @throws EventInThePastError when the start time is changed to now or earlier (decisions 1c, 5)
    */
   async update(id: string, input: UpdateEventInput): Promise<PublicEvent> {
+    if (input.startsAt !== undefined) {
+      const current = await this.events.findById(id);
+      if (!current) {
+        throw new EventNotFoundError();
+      }
+      // Only a changed start time must be in the future: an event that has already started can still
+      // have its name or price corrected, and resending its own start time is not a change.
+      const changed = input.startsAt.getTime() !== current.startsAt.getTime();
+      if (changed && input.startsAt.getTime() <= this.clock.now().getTime()) {
+        throw new EventInThePastError();
+      }
+    }
     const updated = await this.events.update(id, input);
     if (!updated) {
       throw new EventNotFoundError();
