@@ -1,4 +1,5 @@
 import express, { type Express, type Router } from 'express';
+import helmet from 'helmet';
 import type { RateLimitConfig } from './config.js';
 import type { DatabaseProbe } from './db/databaseProbe.js';
 import { errorHandler } from './http/errorHandler.js';
@@ -22,6 +23,8 @@ export interface ApiRoute {
 /** Builds the Express app. It is a factory (not a singleton) so each test gets its own instance. */
 export function createApp({ isDatabaseUp, apiRoutes = [] }: AppDependencies): Express {
   const app = express();
+  // Security headers on every response (helmet also removes X-Powered-By).
+  app.use(helmet());
   app.use(express.json());
 
   app.get('/api/health', async (_req, res) => {
