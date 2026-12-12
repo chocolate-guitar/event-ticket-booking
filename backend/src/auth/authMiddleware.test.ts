@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { TEST_JWT_SECRET } from '../../test/helpers/app.js';
 import { FakeClock } from '../../test/helpers/clock.js';
 import { errorHandler } from '../http/errorHandler.js';
-import { authenticate } from './authMiddleware.js';
+import { authenticate, requireRole } from './authMiddleware.js';
 import { TokenService } from './tokenService.js';
 
 const START = new Date('2030-01-01T10:00:00.000Z');
@@ -111,6 +111,33 @@ describe('authenticate', () => {
 
     it('rejects the token long after it expired', async () => {
       expect((await getWithTokenIssuedAtStart(24 * 3600)).status).toBe(401);
+    });
+  });
+});
+
+describe('requireRole', () => {
+  /** One route that only an ADMIN may use, behind authenticate. */
+  function buildAdminApp(): Express {
+    const app = express();
+    app.get('/admin', authenticate(tokens), requireRole('ADMIN'), (_req, res) => {
+      res.json({ secret: 'admin-only' });
+    });
+    app.use(errorHandler);
+    return app;
+  }
+
+  beforeEach(() => clock.set(START));
+
+  it('answers 403 when an authenticated USER calls an admin route', async () => {
+    const token = await tokens.issue({ id: 'user-123', role: 'USER' });
+
+    const response = await request(buildAdminApp())
+      .get('/admin')
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(response.status).toBe(403);
+    expect(response.body).toEqual({
+      error: { code: 'FORBIDDEN', message: 'You do not have permission to perform this action' },
     });
   });
 });
