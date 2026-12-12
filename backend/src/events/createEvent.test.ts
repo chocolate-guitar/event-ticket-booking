@@ -202,3 +202,39 @@ describe('POST /api/events: required text fields', () => {
     },
   );
 });
+
+describe('POST /api/events: maximum lengths', () => {
+  // Limits keep one huge string from filling the database or breaking the UI.
+  it.each([
+    ['code', 51],
+    ['name', 201],
+    ['venue', 201],
+    ['category', 101],
+  ])(
+    'answers 400 naming %s when it is %s characters long, and stores nothing',
+    async (field, length) => {
+      const response = await request(app)
+        .post('/api/events')
+        .set('Authorization', admin.authorization)
+        .send(validEventBody({ [field]: 'x'.repeat(length) }));
+
+      expect(response.status).toBe(400);
+      expect(response.body.error.message).toContain(`${field}:`);
+      expect(await countEvents()).toBe(0);
+    },
+  );
+
+  it.each([
+    ['code', 50],
+    ['name', 200],
+    ['venue', 200],
+    ['category', 100],
+  ])('accepts %s at exactly its limit of %s characters', async (field, length) => {
+    const response = await request(app)
+      .post('/api/events')
+      .set('Authorization', admin.authorization)
+      .send(validEventBody({ [field]: 'x'.repeat(length) }));
+
+    expect(response.status).toBe(201);
+  });
+});
