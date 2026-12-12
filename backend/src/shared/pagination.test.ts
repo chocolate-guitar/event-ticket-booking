@@ -37,3 +37,21 @@ describe('parsePagination rejects values that are not whole numbers of at least 
     expect(attempt).toThrow(new RegExp(name));
   });
 });
+
+describe('parsePagination limit ceiling', () => {
+  it('accepts a limit of exactly 100 and a limit of exactly 1', () => {
+    expect(parsePagination({ limit: '100' }).limit).toBe(100);
+    expect(parsePagination({ limit: '1' }).limit).toBe(1);
+  });
+
+  it.each(['101', '1000', '100000'])('rejects limit=%s, above the maximum of 100', (value) => {
+    const attempt = () => parsePagination({ limit: value });
+
+    expect(attempt).toThrow(InvalidPaginationError);
+    expect(attempt).toThrow(/limit/);
+  });
+
+  it('does not cap page: a large page is fine', () => {
+    expect(parsePagination({ page: '500', limit: '100' }).offset).toBe(49_900);
+  });
+});
