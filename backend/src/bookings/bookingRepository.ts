@@ -84,12 +84,18 @@ export class PrismaBookingRepository implements BookingRepository {
 
   async cancel(bookingId: string): Promise<Booking> {
     try {
-      return toBooking(
-        await this.prisma.booking.update({
+      // One transaction: the status change and the seats coming back succeed or fail together.
+      return await this.prisma.$transaction(async (tx) => {
+        const row = await tx.booking.update({
           where: { id: bookingId },
           data: { status: 'CANCELLED' },
-        }),
-      );
+        });
+        await tx.event.update({
+          where: { id: row.eventId },
+          data: { seatsAvailable: { increment: row.tickets } },
+        });
+        return toBooking(row);
+      });
     } catch (error) {
       // P2025: no row matched the id. That is an answer ("no such booking"), not a failure.
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') {
