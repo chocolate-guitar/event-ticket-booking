@@ -20,7 +20,7 @@ export function createEventsRouter(eventService: EventService, tokens: TokenServ
     res.status(201).json(event);
   });
 
-  router.put('/:id', async (req, res) => {
+  router.put('/:id', requireRole('ADMIN'), async (req, res) => {
     res.json(await eventService.update(String(req.params.id), updateEventSchema.parse(req.body)));
   });
 
