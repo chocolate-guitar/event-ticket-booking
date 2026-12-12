@@ -6,3 +6,10 @@ export class EventCodeAlreadyExistsError extends AppError {
     super(409, 'EVENT_CODE_ALREADY_EXISTS', `An event with the code "${code}" already exists`);
   }
 }
+
+/** 400: an event cannot be created, or moved, to a start time that has already begun. */
+export class EventInThePastError extends AppError {
+  constructor() {
+    super(400, 'EVENT_IN_THE_PAST', 'An event must start in the future');
+  }
+}

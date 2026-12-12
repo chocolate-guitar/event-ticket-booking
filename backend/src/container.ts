@@ -28,7 +28,7 @@ export function buildApiRoutes({ prisma, config, clock }: ContainerOptions): Api
     new BcryptPasswordHasher(config.bcryptRounds),
     tokens,
   );
-  const eventService = new EventService(new PrismaEventRepository(prisma));
+  const eventService = new EventService(new PrismaEventRepository(prisma), clock);
   return [
     { path: '/auth', router: createAuthRouter(authService) },
     { path: '/events', router: createEventsRouter(eventService, tokens) },
