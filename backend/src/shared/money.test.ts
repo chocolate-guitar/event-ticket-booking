@@ -49,3 +49,19 @@ describe('toMinorUnits non-finite numbers and exponent notation', () => {
     expect(() => toMinorUnits(price)).toThrow(InvalidMoneyError);
   });
 });
+
+describe('toMinorUnits non-number input', () => {
+  // The API takes JSON numbers only. Several of these print like a valid price ("19.99", "5"),
+  // so they only fail if the type itself is checked.
+  it.each([
+    ['the string "19.99"', '19.99'],
+    ['the string "0"', '0'],
+    ['null', null],
+    ['undefined', undefined],
+    ['true', true],
+    ['an empty object', {}],
+    ['the array [5]', [5]],
+  ])('rejects %s', (_label, value) => {
+    expect(() => toMinorUnits(value)).toThrow(InvalidMoneyError);
+  });
+});
