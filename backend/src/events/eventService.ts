@@ -1,6 +1,6 @@
 import type { Clock } from '../shared/clock.js';
 import type { Pagination } from '../shared/pagination.js';
-import { EventInThePastError, EventNotFoundError } from './errors.js';
+import { EventHasBookingsError, EventInThePastError, EventNotFoundError } from './errors.js';
 import { toPublicEvent, type PublicEvent } from './event.js';
 import type { EventRepository } from './eventRepository.js';
 import type { CreateEventInput, UpdateEventInput } from './eventSchemas.js';
@@ -75,11 +75,16 @@ export class EventService {
   }
 
   /**
-   * Deletes an event. Only the first version exists so far: it does not yet check for bookings.
+   * Deletes an event that has no bookings (decision 11). The check is made here, in the service, so
+   * the rule is stated in code and not left to a database error.
    * @param id the event to delete
+   * @throws EventHasBookingsError when any booking, confirmed or cancelled, refers to the event
    * @throws EventNotFoundError when no event has this id
    */
   async delete(id: string): Promise<void> {
+    if (await this.events.hasBookings(id)) {
+      throw new EventHasBookingsError();
+    }
     if (!(await this.events.delete(id))) {
       throw new EventNotFoundError();
     }

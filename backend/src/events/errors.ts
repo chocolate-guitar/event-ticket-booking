@@ -20,3 +20,10 @@ export class EventNotFoundError extends AppError {
     super(404, 'EVENT_NOT_FOUND', 'Event not found');
   }
 }
+
+/** 409: confirmed or cancelled, a booking keeps its event; deleting it would erase booking history. */
+export class EventHasBookingsError extends AppError {
+  constructor() {
+    super(409, 'EVENT_HAS_BOOKINGS', 'This event has bookings and cannot be deleted');
+  }
+}

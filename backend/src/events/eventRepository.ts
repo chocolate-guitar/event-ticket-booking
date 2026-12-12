@@ -14,6 +14,8 @@ export type EventChanges = Partial<
 export interface EventRepository {
   create(newEvent: NewEvent): Promise<Event>;
   findById(id: string): Promise<Event | null>;
+  /** True when at least one booking, confirmed or cancelled, points at the event. */
+  hasBookings(eventId: string): Promise<boolean>;
   /** Removes the event with this id. Returns false when there was no such event. */
   delete(id: string): Promise<boolean>;
   /** Applies the changes to the event with this id and returns it, or null if there is none. */
@@ -52,6 +54,10 @@ export class PrismaEventRepository implements EventRepository {
 
   findById(id: string): Promise<Event | null> {
     return this.prisma.event.findUnique({ where: { id } });
+  }
+
+  async hasBookings(eventId: string): Promise<boolean> {
+    return (await this.prisma.booking.count({ where: { eventId }, take: 1 })) > 0;
   }
 
   async delete(id: string): Promise<boolean> {
