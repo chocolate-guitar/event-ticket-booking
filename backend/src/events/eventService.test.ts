@@ -199,3 +199,117 @@ describe('EventService.delete', () => {
     expect(deleteCalled).toBe(false);
   });
 });
+
+describe('EventService.search', () => {
+  const page = { page: 1, limit: 10, offset: 0 };
+  const codesOf = (result: { data: { code: string }[] }) => result.data.map((e) => e.code);
+
+  it('returns only events starting after the clock, whatever the filters', async () => {
+    repository.seed({ code: 'PAST', startsAt: at(-1), name: 'Jazz' });
+    repository.seed({ code: 'NOW', startsAt: at(0), name: 'Jazz' });
+    repository.seed({ code: 'SOON', startsAt: at(1), name: 'Jazz' });
+
+    const result = await service.search({ name: 'jazz' }, page);
+
+    expect(codesOf(result)).toEqual(['SOON']);
+    expect(result.total).toBe(1);
+  });
+
+  it('follows the clock: an event leaves the results the moment it starts', async () => {
+    repository.seed({ code: 'SOON', startsAt: at(60_000) });
+    expect((await service.search({}, page)).total).toBe(1);
+
+    clock.advance(60_000);
+
+    expect((await service.search({}, page)).total).toBe(0);
+  });
+
+  it('with no filters it returns every upcoming event, the same as list', async () => {
+    repository.seed({ code: 'B', startsAt: at(2_000) });
+    repository.seed({ code: 'A', startsAt: at(1_000) });
+
+    expect(await service.search({}, page)).toEqual(await service.list(page));
+  });
+
+  it('applies every filter at once, with price bounds in minor units', async () => {
+    repository.seed({
+      code: 'HIT',
+      name: 'Spring Jazz',
+      venue: 'Blue Hall',
+      category: 'Concert',
+      startsAt: at(5_000),
+      priceMinor: 3000,
+    });
+    repository.seed({ code: 'WRONG-NAME', name: 'Rock', venue: 'Blue Hall', category: 'concert' });
+    repository.seed({ code: 'WRONG-VENUE', name: 'Jazz', venue: 'Arena', category: 'concert' });
+    repository.seed({ code: 'WRONG-CATEGORY', name: 'Jazz', venue: 'Blue Hall', category: 'play' });
+    repository.seed({
+      code: 'TOO-CHEAP',
+      name: 'Jazz',
+      venue: 'Blue Hall',
+      category: 'concert',
+      priceMinor: 999,
+    });
+    repository.seed({
+      code: 'TOO-EARLY',
+      name: 'Jazz',
+      venue: 'Blue Hall',
+      category: 'concert',
+      startsAt: at(1_000),
+    });
+    repository.seed({
+      code: 'TOO-LATE',
+      name: 'Jazz',
+      venue: 'Blue Hall',
+      category: 'concert',
+      startsAt: at(9_000),
+    });
+
+    const result = await service.search(
+      {
+        name: 'jazz',
+        venue: 'blue',
+        category: 'CONCERT',
+        dateFrom: at(2_000),
+        dateTo: at(8_000),
+        minPriceMinor: 1000,
+        maxPriceMinor: 5000,
+      },
+      page,
+    );
+
+    expect(codesOf(result)).toEqual(['HIT']);
+    expect(result.total).toBe(1);
+  });
+
+  it('treats the date and price bounds as inclusive', async () => {
+    repository.seed({ code: 'EDGE', startsAt: at(5_000), priceMinor: 1000 });
+
+    const result = await service.search(
+      { dateFrom: at(5_000), dateTo: at(5_000), minPriceMinor: 1000, maxPriceMinor: 1000 },
+      page,
+    );
+
+    expect(codesOf(result)).toEqual(['EDGE']);
+  });
+
+  it('pages the matches and reports the total of all matches', async () => {
+    for (const [index, code] of ['M1', 'M2', 'M3'].entries()) {
+      repository.seed({ code, name: 'Match', startsAt: at((index + 1) * 1_000) });
+    }
+    repository.seed({ code: 'OTHER', name: 'Other', startsAt: at(500) });
+
+    const result = await service.search({ name: 'match' }, { page: 2, limit: 2, offset: 2 });
+
+    expect(codesOf(result)).toEqual(['M3']);
+    expect(result).toMatchObject({ total: 3, page: 2, limit: 2 });
+  });
+
+  it('returns the public shape: decimal price and ISO start time', async () => {
+    repository.seed({ code: 'SHAPE', startsAt: at(1_000), priceMinor: 2550 });
+
+    const [event] = (await service.search({}, page)).data;
+
+    expect(event).toMatchObject({ code: 'SHAPE', price: 25.5, startsAt: at(1_000).toISOString() });
+  });
+});
