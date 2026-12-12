@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Booking } from '../../src/bookings/booking.js';
 import type { BookingRepository, NewBooking } from '../../src/bookings/bookingRepository.js';
-import { NotEnoughSeatsError } from '../../src/bookings/errors.js';
+import { BookingNotFoundError, NotEnoughSeatsError } from '../../src/bookings/errors.js';
 import type { Event } from '../../src/events/event.js';
 import {
   EventCodeAlreadyExistsError,
@@ -159,5 +159,14 @@ export class InMemoryBookingRepository implements BookingRepository {
     };
     this.bookings.push(booking);
     return booking;
+  }
+
+  async cancel(bookingId: string): Promise<Booking> {
+    const index = this.bookings.findIndex((booking) => booking.id === bookingId);
+    const booking = this.bookings[index];
+    if (!booking) throw new BookingNotFoundError();
+    const cancelled: Booking = { ...booking, status: 'CANCELLED' };
+    this.bookings[index] = cancelled;
+    return cancelled;
   }
 }

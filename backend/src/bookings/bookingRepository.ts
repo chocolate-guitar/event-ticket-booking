@@ -1,7 +1,7 @@
 import { EventNotFoundError } from '../events/errors.js';
 import { Prisma, type PrismaClient } from '../generated/prisma/client.js';
 import type { Booking } from './booking.js';
-import { EventStartedError, NotEnoughSeatsError } from './errors.js';
+import { BookingNotFoundError, EventStartedError, NotEnoughSeatsError } from './errors.js';
 
 export interface NewBooking {
   userId: string;
@@ -19,6 +19,17 @@ export interface BookingRepository {
    * @throws EventNotFoundError when the event no longer exists
    */
   book(newBooking: NewBooking): Promise<Booking>;
+  /**
+   * Marks the booking cancelled and returns it.
+   * @throws BookingNotFoundError when no booking has this id
+   */
+  cancel(bookingId: string): Promise<Booking>;
+}
+
+/** Maps a database row to the app's Booking: the table's created_at is the booking time. */
+function toBooking(row: Prisma.BookingGetPayload<object>): Booking {
+  const { createdAt, ...rest } = row;
+  return { ...rest, bookedAt: createdAt };
 }
 
 /**
@@ -67,8 +78,24 @@ export class PrismaBookingRepository implements BookingRepository {
           createdAt: bookedAt,
         },
       });
-      const { createdAt, ...rest } = row;
-      return { ...rest, bookedAt: createdAt };
+      return toBooking(row);
     });
+  }
+
+  async cancel(bookingId: string): Promise<Booking> {
+    try {
+      return toBooking(
+        await this.prisma.booking.update({
+          where: { id: bookingId },
+          data: { status: 'CANCELLED' },
+        }),
+      );
+    } catch (error) {
+      // P2025: no row matched the id. That is an answer ("no such booking"), not a failure.
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') {
+        throw new BookingNotFoundError();
+      }
+      throw error;
+    }
   }
 }
