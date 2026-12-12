@@ -16,21 +16,29 @@ export interface Pagination {
 
 const DEFAULT_PAGE = 1;
 const DEFAULT_LIMIT = 10;
+/** One response never carries more than this many rows, however many the client asks for. */
+const MAX_LIMIT = 100;
 
 /** Reads `page` and `limit` from a query string, falling back to the defaults. */
 export function parsePagination(query: { page?: unknown; limit?: unknown }): Pagination {
   const page = readWholeNumber('page', query.page, DEFAULT_PAGE);
-  const limit = readWholeNumber('limit', query.limit, DEFAULT_LIMIT);
+  const limit = readWholeNumber('limit', query.limit, DEFAULT_LIMIT, MAX_LIMIT);
   return { page, limit, offset: (page - 1) * limit };
 }
 
-function readWholeNumber(name: string, raw: unknown, fallback: number): number {
+function readWholeNumber(
+  name: string,
+  raw: unknown,
+  fallback: number,
+  max = Number.POSITIVE_INFINITY,
+): number {
   if (raw === undefined) {
     return fallback;
   }
   const value = Number(raw);
-  if (!Number.isInteger(value) || value < 1) {
-    throw new InvalidPaginationError(`${name} must be a whole number of at least 1`);
+  if (!Number.isInteger(value) || value < 1 || value > max) {
+    const range = max === Number.POSITIVE_INFINITY ? 'at least 1' : `between 1 and ${max}`;
+    throw new InvalidPaginationError(`${name} must be a whole number ${range}`);
   }
   return value;
 }
