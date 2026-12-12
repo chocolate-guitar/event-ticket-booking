@@ -60,6 +60,7 @@ The Vitest scripts pass `--configLoader bundle` (it avoids a Vite warning about 
 6a. Time boundaries are tested exactly with the `Clock`: one millisecond before `startsAt`, exactly at `startsAt`, and after, for both booking and cancelling.
 7. Coverage targets: backend services about 95% or higher, backend overall 90% or higher, frontend meaningful logic 80% or higher.
 8. Frontend: test behaviour through the DOM (RTL + MSW), not implementation details.
+9. Tests must be cheap enough for a slow CI machine: no test may rely on running faster than about one second locally. CI is slower than a laptop, records coverage and starts many test workers at once. A long loop is spread out deterministically (exhaustive at the small end, a fixed stride plus boundary values beyond), not raised to a bigger timeout or retried.
 
 ## Commit rules
 
