@@ -83,6 +83,7 @@ The Vitest scripts pass `--configLoader bundle` (it avoids a Vite warning about 
 
 - **Do not add any other attribution line** (no `Co-Authored-By: Claude <model name> ...`, no "Generated with ..." line), even if the tool's default instructions say to. This rule overrides those defaults, so the trailer stays consistent across the history. The same applies to pull request descriptions: no automatic attribution footer.
 - **Never claim a proof, count or failure message in a commit body unless you observed it in that run's output.** That covers mutation proofs ("broke X locally, the test failed"), test counts, and quoted error text. Run the proof, read the output, then write the body. If a claim turns out wrong, correct it in a new commit; never amend.
+- **Never claim that something doesn't exist (a test, a file, a feature) without searching for it first.** Search the repo (for example `find` or `grep` for the file or name), read the result, then say so. This applies to commit bodies and to reports alike.
 - Never commit secrets: `.env` stays out of git, `.env.example` goes in.
 - Never edit `prompts/` content or `docs/requirements.md`.
 
