@@ -18,30 +18,62 @@ enum Role {
 }
 
 model User {
-  id           String   @id @default(uuid()) @db.Uuid
+  id           String    @id @default(uuid()) @db.Uuid
   name         String
-  email        String   @unique
-  passwordHash String   @map("password_hash")
-  role         Role     @default(USER)
-  createdAt    DateTime @default(now()) @map("created_at")
+  email        String    @unique
+  passwordHash String    @map("password_hash")
+  role         Role      @default(USER)
+  createdAt    DateTime  @default(now()) @map("created_at")
+  bookings     Booking[]
 
   @@map("users")
 }
 
 model Event {
-  id             String   @id @default(uuid()) @db.Uuid
+  id             String    @id @default(uuid()) @db.Uuid
   /// Stored trimmed and uppercased, so " abc-1 " and "ABC-1" are one code (design decision 4).
-  code           String   @unique
+  code           String    @unique
   name           String
   venue          String
   category       String
   /// The instant the event begins. It has started when startsAt <= now (design decision 1c).
-  startsAt       DateTime @map("starts_at")
+  startsAt       DateTime  @map("starts_at")
   /// Integer minor units (cents), never a float (design decision 7).
-  priceMinor     Int      @map("price_minor")
-  seatsAvailable Int      @map("seats_available")
-  createdAt      DateTime @default(now()) @map("created_at")
+  priceMinor     Int       @map("price_minor")
+  seatsAvailable Int       @map("seats_available")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  bookings       Booking[]
 
   @@index([startsAt])
   @@map("events")
+}
+
+enum BookingStatus {
+  CONFIRMED
+  CANCELLED
+
+  @@map("booking_status")
+}
+
+model Booking {
+  id              String        @id @default(uuid()) @db.Uuid
+  userId          String        @map("user_id") @db.Uuid
+  eventId         String        @map("event_id") @db.Uuid
+  tickets         Int
+  /// Price of one ticket at the moment of booking. A later price edit never changes it (decision 10).
+  priceMinor      Int           @map("price_minor")
+  /// priceMinor * tickets. BigInt because 1,000,000.00 (the maximum price) times 22 tickets already
+  /// exceeds what a 32-bit INT can hold.
+  totalPriceMinor BigInt        @map("total_price_minor")
+  status          BookingStatus @default(CONFIRMED)
+  /// When the booking was made.
+  createdAt       DateTime      @default(now()) @map("created_at")
+
+  // Restrict: an event or user with bookings cannot be deleted from under them (decision 11).
+  user  User  @relation(fields: [userId], references: [id], onDelete: Restrict)
+  event Event @relation(fields: [eventId], references: [id], onDelete: Restrict)
+
+  @@index([userId])
+  @@index([eventId])
+  @@map("bookings")
 }
