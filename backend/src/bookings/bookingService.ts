@@ -1,6 +1,7 @@
 import { EventNotFoundError } from '../events/errors.js';
 import type { EventRepository } from '../events/eventRepository.js';
 import type { Clock } from '../shared/clock.js';
+import type { Pagination } from '../shared/pagination.js';
 import { ForbiddenError } from '../shared/errors.js';
 import {
   BookingAlreadyCancelledError,
@@ -76,5 +77,11 @@ export class BookingService {
       throw new CancellationClosedError();
     }
     return toPublicBooking(await this.bookings.cancel(bookingId, cancelledAt));
+  }
+
+  /** The caller's own bookings, as one page of the paginated list shape. */
+  async listMine(userId: string, { page, limit }: Pagination) {
+    const bookings = await this.bookings.listByUser(userId);
+    return { data: bookings.map(({ id }) => ({ id })), total: bookings.length, page, limit };
   }
 }

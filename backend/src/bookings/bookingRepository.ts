@@ -35,6 +35,8 @@ export interface BookingRepository {
   cancel(bookingId: string, cancelledAt: Date): Promise<Booking>;
   /** The booking with this id, or null if there is none. */
   findById(id: string): Promise<Booking | null>;
+  /** Every booking this user made. */
+  listByUser(userId: string): Promise<Booking[]>;
 }
 
 /** Maps a database row to the app's Booking: the table's created_at is the booking time. */
@@ -96,6 +98,10 @@ export class PrismaBookingRepository implements BookingRepository {
   async findById(id: string): Promise<Booking | null> {
     const row = await this.prisma.booking.findUnique({ where: { id } });
     return row && toBooking(row);
+  }
+
+  async listByUser(userId: string): Promise<Booking[]> {
+    return (await this.prisma.booking.findMany({ where: { userId } })).map(toBooking);
   }
 
   async cancel(bookingId: string, cancelledAt: Date): Promise<Booking> {

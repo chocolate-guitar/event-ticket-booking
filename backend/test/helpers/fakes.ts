@@ -169,6 +169,10 @@ export class InMemoryBookingRepository implements BookingRepository {
     return this.bookings.find((booking) => booking.id === id) ?? null;
   }
 
+  async listByUser(userId: string): Promise<Booking[]> {
+    return this.bookings.filter((booking) => booking.userId === userId);
+  }
+
   /** The cancelledAt value of every cancel() call, so a test can see which time the service passed. */
   readonly cancelCalls: Date[] = [];
 
