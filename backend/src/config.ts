@@ -64,9 +64,15 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     bcryptRounds: loadBcryptRounds(env),
     databaseUrl: loadDatabaseUrl(env),
     corsOrigin: env.CORS_ORIGIN ?? DEFAULT_CORS_ORIGIN,
-    authRateLimit: {
-      windowMs: Number(env.AUTH_RATE_LIMIT_WINDOW_MS ?? DEFAULT_AUTH_RATE_LIMIT.windowMs),
-      max: Number(env.AUTH_RATE_LIMIT_MAX ?? DEFAULT_AUTH_RATE_LIMIT.max),
-    },
+    // Under NODE_ENV=test there is no limit, the same switch as the cheap bcrypt cost, so a test
+    // that logs in many times is never throttled. The rate-limit test turns it on explicitly.
+    ...(env.NODE_ENV === 'test'
+      ? {}
+      : {
+          authRateLimit: {
+            windowMs: Number(env.AUTH_RATE_LIMIT_WINDOW_MS ?? DEFAULT_AUTH_RATE_LIMIT.windowMs),
+            max: Number(env.AUTH_RATE_LIMIT_MAX ?? DEFAULT_AUTH_RATE_LIMIT.max),
+          },
+        }),
   };
 }
