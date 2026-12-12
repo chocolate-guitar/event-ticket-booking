@@ -23,6 +23,10 @@ describe('loadConfig: other settings', () => {
     expect(config.databaseUrl).toBe('postgresql://postgres:postgres@localhost:5433/event_booking');
   });
 
+  it('hashes passwords with bcrypt cost 10 by default', () => {
+    expect(loadConfig(env).bcryptRounds).toBe(10);
+  });
+
   it('reads PORT and DATABASE_URL from the environment', () => {
     const config = loadConfig({
       ...env,
