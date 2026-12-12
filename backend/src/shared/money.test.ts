@@ -30,3 +30,9 @@ describe('toMinorUnits rejection', () => {
     expect(() => toMinorUnits(price)).toThrow(InvalidMoneyError);
   });
 });
+
+describe('toMinorUnits negatives', () => {
+  it.each([-1, -0.5, -0.01, -19.99])('rejects the negative price %s', (price) => {
+    expect(() => toMinorUnits(price)).toThrow(InvalidMoneyError);
+  });
+});
