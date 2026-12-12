@@ -70,3 +70,19 @@ describe('PUT /api/events/:id', () => {
     });
   });
 });
+
+describe('PUT /api/events/:id: authentication', () => {
+  it('answers 401 with no token, an invalid token or an expired token, and changes nothing', async () => {
+    const event = await createEventRow(prisma, { code: 'AUTH-1', name: 'Untouched' });
+    const body = { name: 'Hacked' };
+
+    const noToken = await request(app).put(`/api/events/${event.id}`).send(body);
+    const badToken = await updateEvent(event.id, body, 'Bearer not.a.token');
+    clock.advance(60 * 60 * 1000 + 1000);
+    const expired = await updateEvent(event.id, body);
+
+    expect([noToken.status, badToken.status, expired.status]).toEqual([401, 401, 401]);
+    const row = await prisma.event.findUniqueOrThrow({ where: { id: event.id } });
+    expect(row.name).toBe('Untouched');
+  });
+});
