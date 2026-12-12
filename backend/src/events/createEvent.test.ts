@@ -285,3 +285,38 @@ describe('POST /api/events: price', () => {
     expect(response.body.price).toBe(1_000_000);
   });
 });
+
+describe('POST /api/events: seatsAvailable', () => {
+  it.each([
+    ['negative', -1],
+    ['a decimal (1.5)', 1.5],
+    ['the string "10"', '10'],
+    ['null', null],
+    ['missing', undefined],
+    ['above the maximum of 1,000,000', 1_000_001],
+    ['larger than a 32-bit integer', 2_147_483_648],
+  ])(
+    'answers 400 naming seatsAvailable when it is %s, and stores nothing',
+    async (_label, seats) => {
+      const response = await request(app)
+        .post('/api/events')
+        .set('Authorization', admin.authorization)
+        .send(validEventBody({ seatsAvailable: seats }));
+
+      expect(response.status).toBe(400);
+      expect(response.body.error.code).toBe('VALIDATION_ERROR');
+      expect(response.body.error.message).toContain('seatsAvailable:');
+      expect(await countEvents()).toBe(0);
+    },
+  );
+
+  it.each([0, 1, 1_000_000])('accepts %s initial seats', async (seats) => {
+    const response = await request(app)
+      .post('/api/events')
+      .set('Authorization', admin.authorization)
+      .send(validEventBody({ seatsAvailable: seats }));
+
+    expect(response.status).toBe(201);
+    expect(response.body.seatsAvailable).toBe(seats);
+  });
+});
