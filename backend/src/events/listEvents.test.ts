@@ -96,3 +96,40 @@ describe('GET /api/events: authentication and roles', () => {
     expect(response.body.total).toBe(1);
   });
 });
+
+describe('GET /api/events: only upcoming events', () => {
+  // Design decision 1c: the list holds events with startsAt > now. Start times are set with
+  // createEventRow, since the API itself refuses to create an event in the past.
+  const at = (offsetMs: number) => new Date(now.getTime() + offsetMs);
+
+  it('leaves out an event that started 1 ms ago, and one that starts exactly now', async () => {
+    await createEventRow(prisma, { code: 'PAST-1MS', startsAt: at(-1) });
+    await createEventRow(prisma, { code: 'STARTS-NOW', startsAt: at(0) });
+    await createEventRow(prisma, { code: 'LONG-GONE', startsAt: at(-365 * 24 * 60 * 60 * 1000) });
+
+    const response = await listEvents();
+
+    expect(response.status).toBe(200);
+    expect(response.body.data).toEqual([]);
+    expect(response.body.total).toBe(0);
+  });
+
+  it('includes an event that starts 1 ms from now', async () => {
+    await createEventRow(prisma, { code: 'NEXT-MS', startsAt: at(1) });
+
+    const response = await listEvents();
+
+    expect(response.body.data.map((e: { code: string }) => e.code)).toEqual(['NEXT-MS']);
+  });
+
+  it('moves an event out of the list when the clock reaches its start', async () => {
+    await createEventRow(prisma, { code: 'SOON', startsAt: at(60_000) });
+    expect((await listEvents()).body.total).toBe(1);
+
+    clock.advance(60_000 - 1);
+    expect((await listEvents()).body.total).toBe(1);
+
+    clock.advance(1);
+    expect((await listEvents()).body.total).toBe(0);
+  });
+});
