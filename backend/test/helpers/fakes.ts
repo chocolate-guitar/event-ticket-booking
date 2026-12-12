@@ -1,6 +1,13 @@
 import { randomUUID } from 'node:crypto';
+import type { Booking } from '../../src/bookings/booking.js';
+import type { BookingRepository, NewBooking } from '../../src/bookings/bookingRepository.js';
+import { NotEnoughSeatsError } from '../../src/bookings/errors.js';
 import type { Event } from '../../src/events/event.js';
-import { EventCodeAlreadyExistsError, EventHasBookingsError } from '../../src/events/errors.js';
+import {
+  EventCodeAlreadyExistsError,
+  EventHasBookingsError,
+  EventNotFoundError,
+} from '../../src/events/errors.js';
 import type {
   EventChanges,
   EventFilters,
@@ -83,6 +90,12 @@ export class InMemoryEventRepository implements EventRepository {
     return updated;
   }
 
+  /** Test hook: seats are not editable through update(), so a fake booking sets them here. */
+  setSeats(id: string, seatsAvailable: number): void {
+    const current = this.events.get(id);
+    if (current) this.events.set(id, { ...current, seatsAvailable });
+  }
+
   async hasBookings(eventId: string): Promise<boolean> {
     return this.eventIdsWithBookings.has(eventId);
   }
@@ -96,5 +109,44 @@ export class InMemoryEventRepository implements EventRepository {
     if (this.all().some((event) => event.code === code)) {
       throw new EventCodeAlreadyExistsError(code);
     }
+  }
+}
+
+/**
+ * A BookingRepository that keeps bookings in an array and takes seats from the same in-memory event
+ * repository the service reads from, so a service test sees seats change as the real stack does.
+ */
+export class InMemoryBookingRepository implements BookingRepository {
+  readonly bookings: Booking[] = [];
+  /** How many times the service called book(), so a test can prove a refusal came before it. */
+  bookCalls = 0;
+  /** When set, the next book() call throws this, to play out a race the service cannot see. */
+  failNextBookWith: Error | undefined;
+
+  constructor(private readonly events: InMemoryEventRepository) {}
+
+  async book({ userId, eventId, tickets, bookedAt }: NewBooking): Promise<Booking> {
+    this.bookCalls += 1;
+    if (this.failNextBookWith) {
+      const error = this.failNextBookWith;
+      this.failNextBookWith = undefined;
+      throw error;
+    }
+    const event = await this.events.findById(eventId);
+    if (!event) throw new EventNotFoundError();
+    if (event.seatsAvailable < tickets) throw new NotEnoughSeatsError();
+    this.events.setSeats(eventId, event.seatsAvailable - tickets);
+    const booking: Booking = {
+      id: randomUUID(),
+      userId,
+      eventId,
+      tickets,
+      priceMinor: event.priceMinor,
+      totalPriceMinor: BigInt(event.priceMinor) * BigInt(tickets),
+      status: 'CONFIRMED',
+      bookedAt,
+    };
+    this.bookings.push(booking);
+    return booking;
   }
 }
