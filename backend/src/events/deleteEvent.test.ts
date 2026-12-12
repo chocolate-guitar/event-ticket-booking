@@ -78,3 +78,15 @@ describe('DELETE /api/events/:id: unknown event', () => {
     expect(await prisma.event.count()).toBe(1);
   });
 });
+
+describe('DELETE /api/events/:id: malformed id', () => {
+  it.each(['not-a-uuid', '123', 'abc-def'])(
+    'answers 404 for the id "%s", not a server error',
+    async (id) => {
+      const response = await deleteEvent(id);
+
+      expect(response.status).toBe(404);
+      expect(response.body.error.code).toBe('EVENT_NOT_FOUND');
+    },
+  );
+});
