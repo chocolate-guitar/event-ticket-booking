@@ -756,3 +756,113 @@ describe('GET /api/events/search: combined filters are ANDed', () => {
     expect(codes(response.body)).not.toContain('X-STARTED');
   });
 });
+
+describe('GET /api/events/search: % and _ are matched literally, not as SQL wildcards', () => {
+  beforeEach(async () => {
+    await createEventRow(prisma, {
+      code: 'W-1',
+      name: '100% Fun',
+      venue: 'Hall_A',
+      category: 'sale%',
+      startsAt: at(1_000),
+    });
+    await createEventRow(prisma, {
+      code: 'W-2',
+      name: '100 Fun',
+      venue: 'HallXA',
+      category: 'saleX',
+      startsAt: at(2_000),
+    });
+    await createEventRow(prisma, {
+      code: 'W-3',
+      name: '1000 Fun',
+      venue: 'Hall A',
+      category: 'sale',
+      startsAt: at(3_000),
+    });
+    await createEventRow(prisma, {
+      code: 'W-4',
+      name: String.raw`Path C:\temp`,
+      venue: String.raw`Back\slash`,
+      category: String.raw`back\slash`,
+      startsAt: at(4_000),
+    });
+  });
+
+  it('name "%" matches only a name that contains a percent sign, not every name', async () => {
+    const response = await searchEvents({ name: '%' });
+
+    expect(codes(response.body)).toEqual(['W-1']);
+    expect(response.body.total).toBe(1);
+  });
+
+  it('name "100%" matches "100% Fun" only, not "100 Fun" or "1000 Fun"', async () => {
+    const response = await searchEvents({ name: '100%' });
+
+    expect(codes(response.body)).toEqual(['W-1']);
+  });
+
+  it('name "1_0" matches no name: the underscore is not "any one character"', async () => {
+    const response = await searchEvents({ name: '1_0' });
+
+    expect(response.body.total).toBe(0);
+  });
+
+  it('name "_" matches nothing when no name contains an underscore', async () => {
+    const response = await searchEvents({ name: '_' });
+
+    expect(response.body.total).toBe(0);
+  });
+
+  it('venue "_" matches only the venue with an underscore, not "HallXA" or "Hall A"', async () => {
+    const response = await searchEvents({ venue: '_' });
+
+    expect(codes(response.body)).toEqual(['W-1']);
+  });
+
+  it('venue "Hall_A" matches only "Hall_A"', async () => {
+    const response = await searchEvents({ venue: 'Hall_A' });
+
+    expect(codes(response.body)).toEqual(['W-1']);
+  });
+
+  it('venue "%" matches no venue when none contains a percent sign', async () => {
+    const response = await searchEvents({ venue: '%' });
+
+    expect(response.body.total).toBe(0);
+  });
+
+  it('matches a backslash literally in name and venue', async () => {
+    const byName = await searchEvents({ name: String.raw`C:\temp` });
+    const byVenue = await searchEvents({ venue: String.raw`k\s` });
+
+    expect(codes(byName.body)).toEqual(['W-4']);
+    expect(codes(byVenue.body)).toEqual(['W-4']);
+  });
+
+  it('a backslash in the search text does not escape the next character into a wildcard', async () => {
+    const response = await searchEvents({ name: String.raw`\%` });
+
+    expect(response.body.total).toBe(0);
+  });
+
+  it('category "sale%" matches only the category "sale%" (exact, case-insensitive)', async () => {
+    const response = await searchEvents({ category: 'SALE%' });
+
+    expect(codes(response.body)).toEqual(['W-1']);
+  });
+
+  it('category "%" and "sale_" match no category', async () => {
+    const percent = await searchEvents({ category: '%' });
+    const underscore = await searchEvents({ category: 'sale_' });
+
+    expect(percent.body.total).toBe(0);
+    expect(underscore.body.total).toBe(0);
+  });
+
+  it('matches a backslash in a category exactly', async () => {
+    const response = await searchEvents({ category: String.raw`BACK\SLASH` });
+
+    expect(codes(response.body)).toEqual(['W-4']);
+  });
+});
