@@ -1,7 +1,12 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { FakeClock } from '../../test/helpers/clock.js';
 import { InMemoryEventRepository } from '../../test/helpers/fakes.js';
-import { EventCodeAlreadyExistsError, EventInThePastError } from './errors.js';
+import {
+  EventCodeAlreadyExistsError,
+  EventInThePastError,
+  EventNotFoundError,
+  SeatsLimitExceededError,
+} from './errors.js';
 import { EventService } from './eventService.js';
 
 // Unit tests: the service against an in-memory repository, so its rules are checked without a
@@ -311,5 +316,41 @@ describe('EventService.search', () => {
     const [event] = (await service.search({}, page)).data;
 
     expect(event).toMatchObject({ code: 'SHAPE', price: 25.5, startsAt: at(1_000).toISOString() });
+  });
+});
+
+describe('EventService.addSeats', () => {
+  it('adds the seats and returns the event in its public form', async () => {
+    const event = repository.seed({ code: 'ADD-1', priceMinor: 1999, seatsAvailable: 10 });
+
+    const updated = await service.addSeats(event.id, 5);
+
+    expect(updated).toMatchObject({
+      id: event.id,
+      code: 'ADD-1',
+      price: 19.99,
+      seatsAvailable: 15,
+    });
+    expect((await repository.findById(event.id))?.seatsAvailable).toBe(15);
+  });
+
+  it('throws EventNotFoundError for an unknown event', async () => {
+    await expect(service.addSeats('no-such-event', 5)).rejects.toBeInstanceOf(EventNotFoundError);
+  });
+
+  it('allows an add that lands exactly on 1,000,000 seats', async () => {
+    const event = repository.seed({ seatsAvailable: 999_999 });
+
+    const updated = await service.addSeats(event.id, 1);
+
+    expect(updated.seatsAvailable).toBe(1_000_000);
+  });
+
+  it('passes on the ceiling error and leaves the seats as they were', async () => {
+    const event = repository.seed({ seatsAvailable: 1_000_000 });
+
+    await expect(service.addSeats(event.id, 1)).rejects.toBeInstanceOf(SeatsLimitExceededError);
+
+    expect((await repository.findById(event.id))?.seatsAvailable).toBe(1_000_000);
   });
 });
