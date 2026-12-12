@@ -147,4 +147,14 @@ describe('GET /api/events: order', () => {
 
     expect(codes(response.body)).toEqual(['FIRST', 'SECOND', 'THIRD']);
   });
+
+  it('orders events that start at the same instant by code, so pages never shuffle', async () => {
+    await createEventRow(prisma, { code: 'B-TIE', startsAt: at(60_000) });
+    await createEventRow(prisma, { code: 'C-TIE', startsAt: at(60_000) });
+    await createEventRow(prisma, { code: 'A-TIE', startsAt: at(60_000) });
+
+    const response = await listEvents();
+
+    expect(codes(response.body)).toEqual(['A-TIE', 'B-TIE', 'C-TIE']);
+  });
 });
