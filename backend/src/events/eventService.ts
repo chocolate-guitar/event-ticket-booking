@@ -74,6 +74,14 @@ export class EventService {
     return toPublicEvent(updated);
   }
 
+  /**
+   * Deletes an event. Only the first, unguarded version exists so far.
+   * @param id the event to delete
+   */
+  async delete(id: string): Promise<void> {
+    await this.events.delete(id);
+  }
+
   /** An event that starts at this very instant counts as started, so equal to now is refused too. */
   private assertInTheFuture(startsAt: Date): void {
     if (startsAt.getTime() <= this.clock.now().getTime()) {
