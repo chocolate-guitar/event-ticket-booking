@@ -52,8 +52,15 @@ export class PrismaEventRepository implements EventRepository {
       return await this.prisma.event.update({ where: { id }, data: changes });
     } catch (error) {
       // P2025: no row matched the id. That is an answer ("no such event"), not a failure.
-      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') {
-        return null;
+      if (error instanceof Prisma.PrismaClientKnownRequestError) {
+        if (error.code === 'P2025') {
+          return null;
+        }
+        // P2002: the new code is already in the unique index. The database decides, so two
+        // simultaneous renames to one code cannot both win.
+        if (error.code === 'P2002' && changes.code !== undefined) {
+          throw new EventCodeAlreadyExistsError(changes.code);
+        }
       }
       throw error;
     }
