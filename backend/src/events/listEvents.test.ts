@@ -233,3 +233,30 @@ describe('GET /api/events: invalid pagination', () => {
     expect(response.body.limit).toBe(100);
   });
 });
+
+describe('GET /api/events: empty and sold-out cases', () => {
+  it('returns an empty page with total 0 when there are no events', async () => {
+    const response = await listEvents();
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ data: [], total: 0, page: 1, limit: 10 });
+  });
+
+  it('returns an empty data array but the real total for a page past the end', async () => {
+    await createEventRow(prisma, { code: 'ONLY-ONE' });
+
+    const response = await listEvents('?page=5&limit=10');
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ data: [], total: 1, page: 5, limit: 10 });
+  });
+
+  it('still lists a sold-out event (0 seats) so the page can show it as sold out', async () => {
+    await createEventRow(prisma, { code: 'SOLD-OUT', seatsAvailable: 0 });
+
+    const response = await listEvents();
+
+    expect(response.body.data.map((e: { code: string }) => e.code)).toEqual(['SOLD-OUT']);
+    expect(response.body.data[0].seatsAvailable).toBe(0);
+  });
+});
