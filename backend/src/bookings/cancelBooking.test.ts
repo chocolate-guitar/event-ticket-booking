@@ -72,6 +72,16 @@ describe('POST /api/bookings/:id/cancel: unknown booking', () => {
     expect(response.body.error.code).toBe('BOOKING_NOT_FOUND');
     await expectUntouched(booking, event);
   });
+
+  it('answers the same 404 for an id that is not a UUID, not a 500 from the database', async () => {
+    const { event, booking } = await bookedEvent();
+
+    const response = await cancel('not-a-uuid', owner.authorization);
+
+    expect(response.status).toBe(404);
+    expect(response.body.error.code).toBe('BOOKING_NOT_FOUND');
+    await expectUntouched(booking, event);
+  });
 });
 
 describe('POST /api/bookings/:id/cancel: success', () => {
