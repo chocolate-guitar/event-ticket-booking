@@ -75,4 +75,15 @@ describe('POST /api/auth/login', () => {
     expect(unknownEmail.status).toBe(401);
     expect(unknownEmail.body).toEqual(wrongPassword.body);
   });
+
+  it('trims and lowercases the email, exactly as register does', async () => {
+    await registerAsha();
+
+    const response = await request(app)
+      .post('/api/auth/login')
+      .send({ ...credentials, email: '  ASHA@Example.COM  ' });
+
+    expect(response.status).toBe(200);
+    expect(response.body.user.email).toBe('asha@example.com');
+  });
 });
