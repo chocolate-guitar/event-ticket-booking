@@ -1,12 +1,7 @@
+import type { RegisterInput } from './authSchemas.js';
 import type { PasswordHasher } from './passwordHasher.js';
 import { toPublicUser, type PublicUser } from './user.js';
 import type { UserRepository } from './userRepository.js';
-
-export interface RegisterInput {
-  name: string;
-  email: string;
-  password: string;
-}
 
 export class AuthService {
   constructor(
