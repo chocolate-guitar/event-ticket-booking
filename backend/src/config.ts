@@ -15,6 +15,10 @@ export interface AppConfig {
 /** Thrown at startup when the environment is unusable. The message says what to fix. */
 export class ConfigError extends Error {}
 
+const DEFAULT_BCRYPT_ROUNDS = 10;
+/** bcrypt's minimum cost: hashing is about 60x faster than at 10, which keeps the test suite quick. */
+const TEST_BCRYPT_ROUNDS = 4;
+
 /** A short HMAC secret can be brute-forced, so refuse to start with one. */
 const MIN_JWT_SECRET_LENGTH = 32;
 
@@ -36,7 +40,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     port: Number(env.PORT ?? 3000),
     jwtSecret: env.JWT_SECRET,
     jwtExpiresInSeconds: 60 * 60,
-    bcryptRounds: 10,
+    bcryptRounds: env.NODE_ENV === 'test' ? TEST_BCRYPT_ROUNDS : DEFAULT_BCRYPT_ROUNDS,
     databaseUrl: loadDatabaseUrl(env),
   };
 }
