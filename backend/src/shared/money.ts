@@ -8,6 +8,8 @@ export class InvalidMoneyError extends AppError {
 }
 
 const MINOR_UNITS_PER_MAJOR = 100;
+/** A sanity ceiling of 1,000,000.00, so a typo like 19999999 cannot become an event price. */
+const MAX_MINOR_UNITS = 1_000_000 * MINOR_UNITS_PER_MAJOR;
 /**
  * Digits, optionally a point and one or two more digits. Anchored on the number's own text, so a
  * sign, exponent ("1e21"), "NaN" or a third decimal place all fail the match.
@@ -29,7 +31,11 @@ export function toMinorUnits(price: unknown): number {
     throw new InvalidMoneyError();
   }
   const [whole = '0', fraction = ''] = text.split('.');
-  return Number(whole) * MINOR_UNITS_PER_MAJOR + Number(fraction.padEnd(2, '0'));
+  const minor = Number(whole) * MINOR_UNITS_PER_MAJOR + Number(fraction.padEnd(2, '0'));
+  if (minor > MAX_MINOR_UNITS) {
+    throw new InvalidMoneyError();
+  }
+  return minor;
 }
 
 /** STUB: always returns 0. */
