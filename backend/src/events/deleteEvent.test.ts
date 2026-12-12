@@ -41,3 +41,17 @@ describe('DELETE /api/events/:id', () => {
     expect(await prisma.event.findUnique({ where: { id: bystander.id } })).not.toBeNull();
   });
 });
+
+describe('DELETE /api/events/:id: authentication and authorisation', () => {
+  it('answers 401 with no token, an invalid token or an expired token, and deletes nothing', async () => {
+    const event = await createEventRow(prisma);
+
+    const noToken = await request(app).delete(`/api/events/${event.id}`);
+    const badToken = await deleteEvent(event.id, 'Bearer not.a.token');
+    clock.advance(60 * 60 * 1000 + 1000);
+    const expired = await deleteEvent(event.id);
+
+    expect([noToken.status, badToken.status, expired.status]).toEqual([401, 401, 401]);
+    expect(await prisma.event.count()).toBe(1);
+  });
+});
