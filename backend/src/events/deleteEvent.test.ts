@@ -54,4 +54,15 @@ describe('DELETE /api/events/:id: authentication and authorisation', () => {
     expect([noToken.status, badToken.status, expired.status]).toEqual([401, 401, 401]);
     expect(await prisma.event.count()).toBe(1);
   });
+
+  it('answers 403 for a logged-in USER, and deletes nothing', async () => {
+    const user = await createUserAndLogin(app, prisma, 'USER');
+    const event = await createEventRow(prisma);
+
+    const response = await deleteEvent(event.id, user.authorization);
+
+    expect(response.status).toBe(403);
+    expect(response.body.error.code).toBe('FORBIDDEN');
+    expect(await prisma.event.count()).toBe(1);
+  });
 });
