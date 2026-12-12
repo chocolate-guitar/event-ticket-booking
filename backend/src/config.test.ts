@@ -77,4 +77,12 @@ describe('loadConfig: auth rate limit', () => {
 
     expect(config).toMatchObject({ authRateLimit: { windowMs: 60_000, max: 5 } });
   });
+
+  it('has no limit under NODE_ENV=test, so tests are never throttled (decision 12)', () => {
+    expect(loadConfig({ ...env, NODE_ENV: 'test' }).authRateLimit).toBeUndefined();
+  });
+
+  it('keeps the limit under NODE_ENV=production', () => {
+    expect(loadConfig({ ...env, NODE_ENV: 'production' }).authRateLimit).toBeDefined();
+  });
 });
