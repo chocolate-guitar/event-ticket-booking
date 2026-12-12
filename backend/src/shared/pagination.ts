@@ -17,7 +17,9 @@ export interface Pagination {
 const DEFAULT_PAGE = 1;
 const DEFAULT_LIMIT = 10;
 
-/** Reads `page` and `limit` from a query string. Only the defaults so far; see the tests that follow. */
-export function parsePagination(_query: { page?: unknown; limit?: unknown }): Pagination {
-  return { page: DEFAULT_PAGE, limit: DEFAULT_LIMIT, offset: 0 };
+/** Reads `page` and `limit` from a query string, falling back to the defaults. No validation yet. */
+export function parsePagination(query: { page?: unknown; limit?: unknown }): Pagination {
+  const page = query.page === undefined ? DEFAULT_PAGE : Number(query.page);
+  const limit = query.limit === undefined ? DEFAULT_LIMIT : Number(query.limit);
+  return { page, limit, offset: (page - 1) * limit };
 }
