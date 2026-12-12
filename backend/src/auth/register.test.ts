@@ -83,4 +83,26 @@ describe('POST /api/auth/register', () => {
       expect(await prisma.user.count()).toBe(0);
     },
   );
+
+  it.each(['', 'short', '1234567'])(
+    'rejects the too-short password %j with 400 and a message naming the password',
+    async (password) => {
+      const response = await request(app)
+        .post('/api/auth/register')
+        .send({ ...validBody, password });
+
+      expect(response.status).toBe(400);
+      expect(response.body.error.code).toBe('VALIDATION_ERROR');
+      expect(response.body.error.message).toMatch(/password/i);
+      expect(await prisma.user.count()).toBe(0);
+    },
+  );
+
+  it('accepts a password of exactly 8 characters', async () => {
+    const response = await request(app)
+      .post('/api/auth/register')
+      .send({ ...validBody, password: '12345678' });
+
+    expect(response.status).toBe(201);
+  });
 });
