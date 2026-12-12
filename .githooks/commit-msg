@@ -1,0 +1,42 @@
+#!/bin/sh
+# commit-msg hook: the quality gate from CLAUDE.md, enforced at commit time.
+#
+# Why commit-msg and not pre-commit: which gate to run depends on the commit
+# subject, and the subject only exists once the message is written.
+#
+#   test:  commits -> npm run check:red  (lint + typecheck; the new tests may fail)
+#   docs:  commits -> nothing            (no code changed)
+#   anything else  -> npm run check      (lint + typecheck + all tests)
+#
+# The gate checks the working tree, not the staged snapshot, so stash unstaged
+# changes you do not mean to commit. Enable the hook once per clone:
+#   git config core.hooksPath .githooks
+
+message_file="$1"
+
+# First line that is not blank and not a comment (editor commits add comments).
+subject=$(grep -v '^#' "$message_file" | sed -n '/[^[:space:]]/{p;q;}')
+
+# "type(scope)!: text" -> "type"
+type=$(printf '%s' "$subject" | sed -n -E 's/^([A-Za-z]+)(\([^)]*\))?!?:.*/\1/p')
+
+case "$type" in
+  docs)
+    exit 0
+    ;;
+  test)
+    gate="check:red"
+    ;;
+  *)
+    gate="check"
+    ;;
+esac
+
+repo_root=$(git rev-parse --show-toplevel) || exit 1
+cd "$repo_root/backend" || exit 1
+
+echo "commit-msg: running 'npm run $gate' for \"$subject\""
+if ! npm run --silent "$gate"; then
+  echo "commit-msg: 'npm run $gate' failed, so the commit was blocked." >&2
+  exit 1
+fi
