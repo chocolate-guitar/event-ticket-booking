@@ -169,3 +169,14 @@ describe('GET /api/bookings/me: what each item carries', () => {
     });
   });
 });
+
+describe('GET /api/bookings/me: canCancel', () => {
+  it('is true for a confirmed booking of an event that has not started', async () => {
+    const event = await createEventRow(prisma, { startsAt: new Date(now.getTime() + 3_600_000) });
+    await createBookingRow(prisma, me.id, event.id);
+
+    const response = await myBookings();
+
+    expect(response.body.data[0].canCancel).toBe(true);
+  });
+});
