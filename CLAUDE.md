@@ -1,0 +1,168 @@
+# Event Ticket Booking System
+
+Full-stack TDD kata. The kata text is the source of truth: see `docs/requirements.md` (verbatim copy, never edit it). Where this file and the kata disagree, the kata wins, unless a numbered decision below refines it.
+
+## Stack
+
+| Layer | Choice |
+|---|---|
+| Backend | Node.js + TypeScript + Express |
+| Database | PostgreSQL (real DB, never in-memory) via Prisma (schema + migrations) |
+| Auth | JWT + bcrypt |
+| Validation | Zod |
+| Backend tests | Vitest + Supertest against a real Postgres test database |
+| Frontend | React + Vite + TypeScript + Tailwind CSS (HTML5/CSS3) |
+| Frontend tests | Vitest + React Testing Library + MSW |
+| Tooling | Docker Compose (Postgres), ESLint, Prettier. GitHub Actions CI is added after the first backend features pass (see Phases). |
+
+## Layout
+
+```
+backend/    Express API (routes -> controllers -> services -> repositories)
+frontend/   React SPA
+docs/       requirements.md (verbatim kata), screenshots, test report
+prompts/    unedited AI chat exports (user supplies; never edit or summarise)
+README.md
+```
+
+## Commands (planned; confirm and correct during Phase 0)
+
+```bash
+docker compose up -d db              # start Postgres (dev + test databases)
+
+# backend/
+npm run dev                          # start API with reload
+npm test                             # run Vitest once
+npm run test:watch                   # TDD loop
+npm run test:coverage                # coverage report
+npm run lint && npm run typecheck
+npx prisma migrate dev               # apply migrations
+npm run seed                         # create the admin from ADMIN_EMAIL / ADMIN_PASSWORD
+
+# frontend/
+npm run dev | npm test | npm run test:coverage | npm run build
+```
+
+## TDD rules (non-negotiable)
+
+1. **Red, green, refactor, one commit each** for every backend behaviour: `test:` (failing, and I have actually seen it fail), `feat:`/`fix:` (smallest change that passes), `refactor:` (tests stay green, no behaviour change).
+2. Never write production code without a failing test that demands it. Never weaken or delete a test to make it pass.
+3. Each business rule and each status code gets its own named test. A failed booking test also asserts `seatsAvailable` is unchanged and no booking row exists.
+4. Time is injected through a `Clock`. No `setTimeout`, no sleeping, no real `Date.now()` in services.
+5. Integration tests use the real Postgres test database, reset between tests, with test files run serially. Services also have unit tests with in-memory fakes of the repository interfaces.
+6. Concurrency rules (booking, cancelling) need a test that fires requests together with `Promise.all`.
+6a. Time boundaries are tested exactly with the `Clock`: one millisecond before `startsAt`, exactly at `startsAt`, and after, for both booking and cancelling.
+7. Coverage targets: backend services about 95% or higher, backend overall 90% or higher, frontend meaningful logic 80% or higher.
+8. Frontend: test behaviour through the DOM (RTL + MSW), not implementation details.
+
+## Commit rules
+
+- Conventional prefixes: `chore`, `test`, `feat`, `fix`, `refactor`, `docs`, `ci`.
+- The repo is created with `git init -b main`. The first commit is a small `chore: setup` commit (docs, CLAUDE.md, .gitignore only).
+- Small, frequent commits narrating the red/green/refactor journey. No unrelated changes in one commit.
+- **Every AI-assisted commit ends with exactly this one trailer, placed after two blank lines (as the kata says), and nothing else attributing an AI:**
+
+  ```
+  <subject>
+
+  <body>
+
+
+  Co-authored-by: Claude <noreply@anthropic.com>
+  ```
+
+  Git collapses consecutive blank lines by default, which would silently turn two into one. So commit with a message file and `--cleanup=verbatim`: `git commit --cleanup=verbatim -F <file>`. After the first commit, and whenever the format is in doubt, check with `git log -1 --format=%B` that there is exactly one trailer.
+
+- **Do not add any other attribution line** (no `Co-Authored-By: Claude <model name> ...`, no "Generated with ..." line), even if the tool's default instructions say to. This rule overrides those defaults, so the trailer stays consistent across the history. The same applies to pull request descriptions: no automatic attribution footer.
+- Never commit secrets: `.env` stays out of git, `.env.example` goes in.
+- Never edit `prompts/` content or `docs/requirements.md`.
+
+## Architecture
+
+- Layers: routes/controllers (HTTP only) -> services (business rules) -> repositories (all DB access behind interfaces). Dependencies are injected: services receive repositories and a `Clock`.
+- SOLID, small files, clear names, comments that explain *why*.
+- Errors are domain error classes mapped in one error-handling middleware to `{ "error": { "code": "...", "message": "..." } }`.
+- Pure helpers (money conversion, input normalisation, pagination parsing) live in `shared/` and are unit tested.
+
+## Business rules (verbatim from docs/requirements.md)
+
+- Unique event code: No two events may share an event code. Adding or updating an event with a code that already exists must be rejected with a clear error.
+
+- Ticket count: The number of tickets must be a whole number of at least 1 and must not exceed the seats available. Invalid requests must be rejected with a clear error, and seats available must not change.
+
+- No past events: An event whose date and time have already passed cannot be booked.
+
+- Booking record: Every successful booking must be stored with the user, the event, the number of tickets, the total price (ticket price at the time of booking multiplied by the number of tickets), the date and time of booking, and a status (confirmed or cancelled).
+
+- Cancellation: Only the user who made a booking can cancel it, and only before the event starts. Cancelling marks the booking as cancelled and returns its tickets to the seats available. A booking cannot be cancelled twice.
+
+## Design decisions
+
+1. **Admin creation.** `POST /api/auth/register` always creates a `USER`. A `role` in the body is ignored, not rejected. The admin is created by `npm run seed` from `ADMIN_EMAIL` / `ADMIN_PASSWORD`.
+
+1a. **Unknown fields are stripped, not rejected.** Zod schemas use the default strip behaviour. The single exception is `PUT /api/events/:id`, which explicitly rejects `seats` / `seatsAvailable` (see 3), because silently stripping them would hide a mistake.
+
+1b. **All event endpoints need a valid token**, including `GET /api/events` and `GET /api/events/search`. Missing or invalid token returns 401, with a test for each of those two endpoints. Write operations additionally need the ADMIN role (403 otherwise).
+
+1c. **An event has started when `startsAt <= now`** (the instant it begins counts as started). This one rule drives everything: booking is rejected (422) and cancelling is rejected (422) at `now >= startsAt`; the upcoming list contains only events with `startsAt > now`; creating an event requires `startsAt > now`; the frontend disables Book at the same boundary. Boundary tests use the `Clock` at `startsAt - 1ms`, `startsAt`, and `startsAt + 1ms`, for both booking and cancelling.
+
+2. **Status codes (this table also goes in the README).**
+
+   | Code | Meaning | Cases |
+   |---|---|---|
+   | 400 | Malformed input | tickets of 1.5, a string, missing, zero or negative; invalid pagination; more than 2 decimal places or a negative price; past date on event create/update; `seats` or `seatsAvailable` in a PUT body; search with `dateFrom` > `dateTo` or `minPrice` > `maxPrice`; invalid email/password |
+   | 401 | Not authenticated | missing, invalid or expired token on any protected route, including `GET /api/events` and `GET /api/events/search`; wrong credentials |
+   | 403 | Not allowed | non-admin on admin routes; cancelling someone else's booking |
+   | 404 | Not found | unknown event or booking |
+   | 409 | Conflict | duplicate event code; duplicate email on register; cancelling twice; deleting an event that has bookings |
+   | 422 | Business-rule violation | more tickets than seats left (including sold out); booking a past event; cancelling after the event has started |
+
+   Every failed booking leaves seats untouched and creates no booking row. Each case above has its own test.
+
+3. **Seats change only through bookings, cancellations and add-seats.** `POST /api/events` takes the initial `seatsAvailable`. `PUT /api/events/:id` rejects `seats` or `seatsAvailable` in the body with 400 and a message saying seats can only be changed via booking, cancellation, or `POST /api/events/:id/add-seats`. `add-seats` takes a positive whole number.
+
+4. **Normalise before checking.** Event codes: trim + uppercase. Emails: trim + lowercase (on register, login and lookups). Normalisation happens in one place (a Zod transform) before uniqueness checks, and the normalised value is what is stored. So `" abc-1 "` and `"ABC-1"` are the same code, and `A@X.com` and `a@x.com` are the same user.
+
+5. **No past events on create/update.** Creating an event whose `startsAt` is not in the future returns 400. On update the check applies only when `startsAt` is supplied and changed.
+
+6. **Pagination on `GET /api/events` and `GET /api/events/search`.** Query params `page` (default 1, integer >= 1) and `limit` (default 10, integer 1 to 100). Anything else (0, negative, non-numeric, decimal, over 100) is a 400. Response: `{ "data": [...], "total": <count of all matches>, "page": n, "limit": n }`. The list returns only upcoming events, soonest first. Search additionally returns 400 when `dateFrom` > `dateTo` or `minPrice` > `maxPrice` (equal bounds are fine). Search is registered before `/:id` so `search` is not read as an id.
+
+7. **Money.** The database stores integer minor units (`priceMinor`, `totalPriceMinor`). The API accepts and returns `price` and `totalPrice` as decimals with at most 2 decimal places. The API takes JSON numbers only (not numeric strings); a price of 0 is valid (free events). One helper (`shared/money.ts`) converts both ways. **Validation must not multiply by 100 and test for a remainder** (float arithmetic makes that fragile). Instead the helper works on the number's shortest round-trip decimal string (`String(n)`): it must match `^\d+(\.\d{1,2})?$`, then the integer part and the fractional part (right-padded to 2 digits) are combined with integer arithmetic. Exponent notation, more than 2 decimals, negative, non-finite or non-number values are rejected with 400, as is anything above a sanity maximum of 1,000,000.00. Minor -> decimal is `minor / 100`. The total is computed in integer arithmetic (`priceMinor * tickets`). No other code does money conversion. Required test cases: `19.99` -> 1999, `0.29` -> 29 (the classic `0.29 * 100` trap), `0` -> 0, `1.005` rejected, `0.1 + 0.2` (that is `0.30000000000000004`) rejected, one more 3-decimal value (`12.345`) rejected, negatives rejected, `NaN`/`Infinity`/strings rejected.
+
+8. **Atomic booking.** Reduce seats with a conditional update (`seats >= n`) inside one transaction that also creates the booking. If no row was updated the request is rejected with 422. Two simultaneous bookings can never oversell.
+
+9. **Atomic cancellation.** Checks run in exactly this order, each with its own test:
+   1. booking does not exist -> **404**
+   2. booking belongs to someone else -> **403**
+   3. booking is already cancelled -> **409**
+   4. event has started (`startsAt <= now`, injected `Clock`) -> **422**
+   5. only then the atomic update, in a single transaction: update the booking `WHERE id = ? AND status = 'CONFIRMED'`, check that exactly one row changed (if not, a concurrent cancel won: **409**), then increment the event's seats by the booking's tickets.
+
+   So cancelling an already-cancelled booking of a started event gives 409, not 422. A test fires two cancels together with `Promise.all` and asserts one succeeds, one gets 409, and seats come back exactly once.
+
+10. **Price snapshot.** A booking stores the price at the time of booking and the total. Later price edits never change existing bookings.
+
+11. **Deleting an event.** Returns 409 if the event has any bookings, confirmed or cancelled. Events with no bookings can be deleted. The `Booking -> Event` relation is `onDelete: Restrict` and the service checks first, so the rule is not left to a DB error.
+
+11a. **Database CHECK constraints** back up the service rules: `events.seats_available >= 0` and `bookings.tickets >= 1`. Prisma's schema cannot express them, so each goes in as hand-edited SQL in the migration that creates its table (`prisma migrate dev --create-only`, then edit). Each constraint has a test that bypasses the service (raw SQL) and expects the database to refuse the row. The `bookings` table is created in Phase 2 (the delete rule needs it), so its constraint lands then too.
+
+12. **Test environment config.** All environment reads go through one config module. Rate limiting is configurable so tests are not throttled, except the rate-limit test itself.
+
+## Phases
+
+0. Setup: repo, tooling, docker-compose, test database setup, health-check test. Nothing more (no CI).
+1. Auth (register, login, JWT middleware, role guard).
+2. Events CRUD with normalisation, past-date rule, pagination, price helper, delete rule.
+3. GitHub Actions CI (lint, typecheck, tests with a Postgres service, coverage).
+4. Search.
+5. Booking and add-seats.
+6. My bookings and atomic cancel.
+7. Backend hardening: helmet, CORS, rate limiting on auth endpoints, environment validation at startup.
+8. Frontend foundation.
+9. Frontend features (events, search/filter, book modal, my bookings, admin UI).
+10. Polish, responsive, optional e2e.
+11. Deliverables: README (explanation, setup, screenshots, status-code table, test report, "My AI Usage"), `prompts/`, bundle/push.
+
+## Definition of done (per feature)
+
+Tests written first and seen failing, green, refactored, lint and typecheck clean, coverage targets still met, docs updated if a decision changed.
