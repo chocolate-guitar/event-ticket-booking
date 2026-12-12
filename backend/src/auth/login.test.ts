@@ -48,4 +48,17 @@ describe('POST /api/auth/login', () => {
     expect(payload.exp! - payload.iat!).toBe(3600);
     expect(payload.iat).toBe(Math.floor(clock.now().getTime() / 1000));
   });
+
+  it('rejects a wrong password with 401 and no token', async () => {
+    await registerAsha();
+
+    const response = await request(app)
+      .post('/api/auth/login')
+      .send({ ...credentials, password: 'not-the-password' });
+
+    expect(response.status).toBe(401);
+    expect(response.body).toEqual({
+      error: { code: 'INVALID_CREDENTIALS', message: 'Invalid email or password' },
+    });
+  });
 });
