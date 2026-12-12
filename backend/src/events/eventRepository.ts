@@ -18,6 +18,10 @@ export interface EventFilters {
   venue?: string;
   /** The whole category, ignoring case. */
   category?: string;
+  /** Events starting at this instant or later. */
+  dateFrom?: Date;
+  /** Events starting at this instant or earlier. */
+  dateTo?: Date;
 }
 
 /** All event persistence goes through this interface so services can be tested with fakes. */
@@ -72,11 +76,15 @@ export class PrismaEventRepository implements EventRepository {
 
   async search(
     instant: Date,
-    { name, venue, category }: EventFilters,
+    { name, venue, category, dateFrom, dateTo }: EventFilters,
     { limit, offset }: Pagination,
   ): Promise<{ events: Event[]; total: number }> {
     const where = {
-      startsAt: { gt: instant },
+      startsAt: {
+        gt: instant,
+        ...(dateFrom === undefined ? {} : { gte: dateFrom }),
+        ...(dateTo === undefined ? {} : { lte: dateTo }),
+      },
       ...(name === undefined ? {} : { name: { contains: name, mode: 'insensitive' as const } }),
       ...(venue === undefined ? {} : { venue: { contains: venue, mode: 'insensitive' as const } }),
       ...(category === undefined

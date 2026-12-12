@@ -109,11 +109,29 @@ export type CreateEventInput = z.infer<typeof createEventSchema>;
  * The filters of GET /api/events/search, read from the query string. Page and limit are read
  * separately by parsePagination; any other query parameter is stripped (decision 1a).
  */
-export const searchEventsSchema = z.object({
-  name: z.string().trim().optional(),
-  venue: z.string().trim().optional(),
-  category: z.string().trim().optional(),
-});
+/** A date bound: like startsAt (decision 14) it needs a timezone, so it names one instant. */
+const searchDate = z.iso
+  .datetime({
+    offset: true,
+    error: 'must be an ISO 8601 date and time with a timezone, e.g. 2030-02-01T19:00:00Z',
+  })
+  .transform((text) => new Date(text))
+  .optional();
+
+export const searchEventsSchema = z
+  .object({
+    name: z.string().trim().optional(),
+    venue: z.string().trim().optional(),
+    category: z.string().trim().optional(),
+    dateFrom: searchDate,
+    dateTo: searchDate,
+  })
+  // Compared as instants, so "10:00-05:00" correctly counts as later than "12:00Z". Equal is fine.
+  .refine(
+    ({ dateFrom, dateTo }) =>
+      dateFrom === undefined || dateTo === undefined || dateFrom.getTime() <= dateTo.getTime(),
+    { path: ['dateFrom'], message: 'must not be after dateTo' },
+  );
 
 export type SearchEventsInput = z.infer<typeof searchEventsSchema>;
 
