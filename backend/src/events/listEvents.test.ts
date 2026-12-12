@@ -158,3 +158,47 @@ describe('GET /api/events: order', () => {
     expect(codes(response.body)).toEqual(['A-TIE', 'B-TIE', 'C-TIE']);
   });
 });
+
+describe('GET /api/events: pagination', () => {
+  const at = (offsetMs: number) => new Date(now.getTime() + offsetMs);
+  const codes = (body: { data: { code: string }[] }) => body.data.map((event) => event.code);
+
+  async function createFiveUpcoming() {
+    for (const [index, code] of ['E1', 'E2', 'E3', 'E4', 'E5'].entries()) {
+      await createEventRow(prisma, { code, startsAt: at((index + 1) * 60_000) });
+    }
+  }
+
+  it('returns the requested page and limit, with total counting every match', async () => {
+    await createFiveUpcoming();
+
+    const response = await listEvents('?page=2&limit=2');
+
+    expect(response.status).toBe(200);
+    expect(codes(response.body)).toEqual(['E3', 'E4']);
+    expect(response.body).toMatchObject({ total: 5, page: 2, limit: 2 });
+  });
+
+  it('returns the short last page', async () => {
+    await createFiveUpcoming();
+
+    const response = await listEvents('?page=3&limit=2');
+
+    expect(codes(response.body)).toEqual(['E5']);
+    expect(response.body).toMatchObject({ total: 5, page: 3, limit: 2 });
+  });
+
+  it('defaults to page 1 with 10 events per page', async () => {
+    for (let index = 1; index <= 12; index++) {
+      await createEventRow(prisma, {
+        code: `D${String(index).padStart(2, '0')}`,
+        startsAt: at(index * 60_000),
+      });
+    }
+
+    const response = await listEvents();
+
+    expect(response.body.data).toHaveLength(10);
+    expect(response.body).toMatchObject({ total: 12, page: 1, limit: 10 });
+  });
+});
