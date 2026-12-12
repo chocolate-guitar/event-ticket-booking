@@ -3,6 +3,9 @@ import { AuthService } from './auth/authService.js';
 import { BcryptPasswordHasher } from './auth/passwordHasher.js';
 import { TokenService } from './auth/tokenService.js';
 import { PrismaUserRepository } from './auth/userRepository.js';
+import { PrismaEventRepository } from './events/eventRepository.js';
+import { createEventsRouter } from './events/eventRoutes.js';
+import { EventService } from './events/eventService.js';
 import type { ApiRoute } from './app.js';
 import type { AppConfig } from './config.js';
 import type { PrismaClient } from './generated/prisma/client.js';
@@ -25,5 +28,9 @@ export function buildApiRoutes({ prisma, config, clock }: ContainerOptions): Api
     new BcryptPasswordHasher(config.bcryptRounds),
     tokens,
   );
-  return [{ path: '/auth', router: createAuthRouter(authService) }];
+  const eventService = new EventService(new PrismaEventRepository(prisma));
+  return [
+    { path: '/auth', router: createAuthRouter(authService) },
+    { path: '/events', router: createEventsRouter(eventService) },
+  ];
 }
