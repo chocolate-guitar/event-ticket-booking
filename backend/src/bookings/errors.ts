@@ -27,3 +27,14 @@ export class BookingAlreadyCancelledError extends AppError {
     super(409, 'BOOKING_ALREADY_CANCELLED', 'This booking has already been cancelled');
   }
 }
+
+/** 422: once an event has started (startsAt <= now, decision 1c) its bookings can no longer be cancelled. */
+export class CancellationClosedError extends AppError {
+  constructor() {
+    super(
+      422,
+      'CANCELLATION_CLOSED',
+      'This event has already started, so the booking can no longer be cancelled',
+    );
+  }
+}

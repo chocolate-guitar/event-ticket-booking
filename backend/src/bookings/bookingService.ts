@@ -5,6 +5,7 @@ import { ForbiddenError } from '../shared/errors.js';
 import {
   BookingAlreadyCancelledError,
   BookingNotFoundError,
+  CancellationClosedError,
   EventStartedError,
   NotEnoughSeatsError,
 } from './errors.js';
@@ -52,6 +53,7 @@ export class BookingService {
    * @throws BookingNotFoundError when no booking has this id
    * @throws ForbiddenError when the booking belongs to someone else
    * @throws BookingAlreadyCancelledError when it was cancelled before
+   * @throws CancellationClosedError when the event has started (startsAt <= now)
    */
   async cancel(userId: string, bookingId: string): Promise<PublicBooking> {
     const booking = await this.bookings.findById(bookingId);
@@ -63,6 +65,14 @@ export class BookingService {
     }
     if (booking.status === 'CANCELLED') {
       throw new BookingAlreadyCancelledError();
+    }
+    const event = await this.events.findById(booking.eventId);
+    if (!event) {
+      // Bookings keep their event (onDelete: Restrict), so this means it was deleted just now.
+      throw new EventNotFoundError();
+    }
+    if (event.startsAt.getTime() <= this.clock.now().getTime()) {
+      throw new CancellationClosedError();
     }
     return toPublicBooking(await this.bookings.cancel(bookingId));
   }
