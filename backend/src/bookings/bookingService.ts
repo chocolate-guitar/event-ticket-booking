@@ -1,7 +1,7 @@
 import { EventNotFoundError } from '../events/errors.js';
 import type { EventRepository } from '../events/eventRepository.js';
 import type { Clock } from '../shared/clock.js';
-import { EventStartedError } from './errors.js';
+import { EventStartedError, NotEnoughSeatsError } from './errors.js';
 import { toPublicBooking, type PublicBooking } from './booking.js';
 import type { BookingRepository } from './bookingRepository.js';
 
@@ -20,6 +20,7 @@ export class BookingService {
    * @param tickets how many tickets
    * @throws EventNotFoundError when no event has this id
    * @throws EventStartedError when the event has started (startsAt <= now)
+   * @throws NotEnoughSeatsError when fewer seats are left than tickets asked for
    */
   async book(userId: string, eventId: string, tickets: number): Promise<PublicBooking> {
     const event = await this.events.findById(eventId);
@@ -30,6 +31,12 @@ export class BookingService {
     // The instant an event begins counts as started, so equal to now is refused too (decision 1c).
     if (event.startsAt.getTime() <= bookedAt.getTime()) {
       throw new EventStartedError();
+    }
+    // A fast refusal that also keeps absurd counts away from the database, whose seat column is a
+    // 32-bit integer. It is only a read, so it cannot be the guard: the repository's single
+    // conditional update is what stops two simultaneous bookings overselling (decision 8).
+    if (tickets > event.seatsAvailable) {
+      throw new NotEnoughSeatsError();
     }
     return toPublicBooking(await this.bookings.book({ userId, eventId, tickets, bookedAt }));
   }

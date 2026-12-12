@@ -6,3 +6,10 @@ export class EventStartedError extends AppError {
     super(422, 'EVENT_STARTED', 'This event has already started and can no longer be booked');
   }
 }
+
+/** 422: fewer seats are left than the tickets asked for (a sold-out event has none left). */
+export class NotEnoughSeatsError extends AppError {
+  constructor() {
+    super(422, 'NOT_ENOUGH_SEATS', 'There are not enough seats left for that many tickets');
+  }
+}
