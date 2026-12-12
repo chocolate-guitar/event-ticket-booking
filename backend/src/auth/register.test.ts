@@ -159,4 +159,23 @@ describe('POST /api/auth/register', () => {
     expect(response.body.role).toBe('USER');
     expect((await prisma.user.findFirstOrThrow()).role).toBe('USER');
   });
+
+  it('strips unknown fields instead of rejecting them or saving them', async () => {
+    const response = await request(app)
+      .post('/api/auth/register')
+      .send({
+        ...validBody,
+        isAdmin: true,
+        id: 'chosen-by-attacker',
+        passwordHash: 'chosen-by-attacker',
+        createdAt: '2000-01-01T00:00:00.000Z',
+      });
+
+    expect(response.status).toBe(201);
+    expect(response.body).not.toHaveProperty('isAdmin');
+    expect(response.body.id).not.toBe('chosen-by-attacker');
+    const stored = await prisma.user.findFirstOrThrow();
+    expect(stored.passwordHash).toMatch(/^\$2[aby]\$/);
+    expect(stored.createdAt.getFullYear()).toBeGreaterThan(2000);
+  });
 });
