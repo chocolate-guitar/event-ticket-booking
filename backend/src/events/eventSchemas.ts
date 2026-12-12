@@ -123,7 +123,7 @@ const searchDate = z.iso
 /**
  * A price bound, read from query-string text. The regex only keeps JS from reading text it would
  * accept as a number ("0x10", " 5", "1e3"); the money rules (at most 2 decimals, range) are still
- * decided by priceSchema, so there is one place that converts prices (decision 7).
+ * decided by priceToMinorUnits, so there is one place that converts prices (decision 7).
  */
 const searchPrice = z
   .string()

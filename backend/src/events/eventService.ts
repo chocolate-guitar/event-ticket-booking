@@ -39,12 +39,7 @@ export class EventService {
    * @returns the requested page of upcoming events, soonest first, with the overall total
    */
   async list({ page, limit, offset }: Pagination): Promise<EventPage> {
-    const { events, total } = await this.events.listStartingAfter(this.clock.now(), {
-      page,
-      limit,
-      offset,
-    });
-    return { data: events.map(toPublicEvent), total, page, limit };
+    return this.search({}, { page, limit, offset });
   }
 
   /**

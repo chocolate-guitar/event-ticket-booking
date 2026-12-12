@@ -47,16 +47,6 @@ export class InMemoryEventRepository implements EventRepository {
     return this.events.get(id) ?? null;
   }
 
-  async listStartingAfter(
-    instant: Date,
-    { limit, offset }: Pagination,
-  ): Promise<{ events: Event[]; total: number }> {
-    const upcoming = this.all()
-      .filter((event) => event.startsAt > instant)
-      .sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime() || a.code.localeCompare(b.code));
-    return { events: upcoming.slice(offset, offset + limit), total: upcoming.length };
-  }
-
   async search(
     instant: Date,
     { name, venue, category, dateFrom, dateTo, minPriceMinor, maxPriceMinor }: EventFilters,

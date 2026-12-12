@@ -40,15 +40,8 @@ export interface EventRepository {
   /** Applies the changes to the event with this id and returns it, or null if there is none. */
   update(id: string, changes: EventChanges): Promise<Event | null>;
   /**
-   * One page of the events that start strictly after the given instant, soonest first, plus how
-   * many events match in total.
-   */
-  listStartingAfter(
-    instant: Date,
-    pagination: Pagination,
-  ): Promise<{ events: Event[]; total: number }>;
-  /**
-   * Like listStartingAfter, narrowed by the filters. Same order, and total counts every match.
+   * One page of the events that start strictly after the given instant and match every filter
+   * (none given means all of them), soonest first, plus how many events match in total.
    */
   search(
     instant: Date,
@@ -57,61 +50,55 @@ export interface EventRepository {
   ): Promise<{ events: Event[]; total: number }>;
 }
 
+/**
+ * The WHERE clause for "upcoming events that match the filters". Prisma's contains and
+ * case-insensitive equals both become ILIKE and pass the text through as it is, so the text is
+ * escaped here to make "%" and "_" match themselves.
+ */
+function upcomingMatching(
+  instant: Date,
+  { name, venue, category, dateFrom, dateTo, minPriceMinor, maxPriceMinor }: EventFilters,
+): Prisma.EventWhereInput {
+  return {
+    startsAt: {
+      gt: instant,
+      ...(dateFrom === undefined ? {} : { gte: dateFrom }),
+      ...(dateTo === undefined ? {} : { lte: dateTo }),
+    },
+    ...(minPriceMinor === undefined && maxPriceMinor === undefined
+      ? {}
+      : {
+          priceMinor: {
+            ...(minPriceMinor === undefined ? {} : { gte: minPriceMinor }),
+            ...(maxPriceMinor === undefined ? {} : { lte: maxPriceMinor }),
+          },
+        }),
+    ...(name === undefined
+      ? {}
+      : { name: { contains: escapeLikePattern(name), mode: 'insensitive' } }),
+    ...(venue === undefined
+      ? {}
+      : { venue: { contains: escapeLikePattern(venue), mode: 'insensitive' } }),
+    ...(category === undefined
+      ? {}
+      : { category: { equals: escapeLikePattern(category), mode: 'insensitive' } }),
+  };
+}
+
 export class PrismaEventRepository implements EventRepository {
   constructor(private readonly prisma: PrismaClient) {}
 
-  async listStartingAfter(
+  async search(
     instant: Date,
+    filters: EventFilters,
     { limit, offset }: Pagination,
   ): Promise<{ events: Event[]; total: number }> {
-    const where = { startsAt: { gt: instant } };
+    const where = upcomingMatching(instant, filters);
     // One transaction, so the page and the total describe the same moment.
     const [events, total] = await this.prisma.$transaction([
       this.prisma.event.findMany({
         where,
         // Code is unique, so (startsAt, code) is a total order and pages are stable.
-        orderBy: [{ startsAt: 'asc' }, { code: 'asc' }],
-        skip: offset,
-        take: limit,
-      }),
-      this.prisma.event.count({ where }),
-    ]);
-    return { events, total };
-  }
-
-  async search(
-    instant: Date,
-    { name, venue, category, dateFrom, dateTo, minPriceMinor, maxPriceMinor }: EventFilters,
-    { limit, offset }: Pagination,
-  ): Promise<{ events: Event[]; total: number }> {
-    const where = {
-      startsAt: {
-        gt: instant,
-        ...(dateFrom === undefined ? {} : { gte: dateFrom }),
-        ...(dateTo === undefined ? {} : { lte: dateTo }),
-      },
-      ...(minPriceMinor === undefined && maxPriceMinor === undefined
-        ? {}
-        : {
-            priceMinor: {
-              ...(minPriceMinor === undefined ? {} : { gte: minPriceMinor }),
-              ...(maxPriceMinor === undefined ? {} : { lte: maxPriceMinor }),
-            },
-          }),
-      ...(name === undefined
-        ? {}
-        : { name: { contains: escapeLikePattern(name), mode: 'insensitive' as const } }),
-      ...(venue === undefined
-        ? {}
-        : { venue: { contains: escapeLikePattern(venue), mode: 'insensitive' as const } }),
-      ...(category === undefined
-        ? {}
-        : { category: { equals: escapeLikePattern(category), mode: 'insensitive' as const } }),
-    };
-    // One transaction, so the page and the total describe the same moment.
-    const [events, total] = await this.prisma.$transaction([
-      this.prisma.event.findMany({
-        where,
         orderBy: [{ startsAt: 'asc' }, { code: 'asc' }],
         skip: offset,
         take: limit,
