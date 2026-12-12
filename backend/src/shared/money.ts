@@ -3,7 +3,11 @@ import { AppError } from './errors.js';
 /** Thrown for any price the API must refuse. It maps to 400 like other validation failures. */
 export class InvalidMoneyError extends AppError {
   constructor() {
-    super(400, 'VALIDATION_ERROR', 'Invalid price');
+    super(
+      400,
+      'VALIDATION_ERROR',
+      'Price must be a number from 0 to 1,000,000.00 with at most 2 decimal places',
+    );
   }
 }
 
