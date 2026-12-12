@@ -65,9 +65,12 @@ export interface MyBooking {
     venue: string;
     startsAt: string;
   };
+  /** True when the booking is CONFIRMED and its event has not started, so a cancel would work. */
+  canCancel: boolean;
 }
 
-export function toMyBooking({ booking, event }: BookingWithEvent): MyBooking {
+/** @param now the Clock reading that decides whether the event has started (decision 1c) */
+export function toMyBooking({ booking, event }: BookingWithEvent, now: Date): MyBooking {
   // The booking's money fields are converted by toPublicBooking, the one place that does it.
   const { id, tickets, price, totalPrice, status, bookedAt } = toPublicBooking(booking);
   return {
@@ -84,5 +87,6 @@ export function toMyBooking({ booking, event }: BookingWithEvent): MyBooking {
       venue: event.venue,
       startsAt: event.startsAt.toISOString(),
     },
+    canCancel: booking.status === 'CONFIRMED' && event.startsAt.getTime() > now.getTime(),
   };
 }

@@ -82,6 +82,12 @@ export class BookingService {
   /** One page of the caller's own bookings, in the paginated list shape. */
   async listMine(userId: string, pagination: Pagination) {
     const { items, total } = await this.bookings.listByUser(userId, pagination);
-    return { data: items.map(toMyBooking), total, page: pagination.page, limit: pagination.limit };
+    const now = this.clock.now();
+    return {
+      data: items.map((item) => toMyBooking(item, now)),
+      total,
+      page: pagination.page,
+      limit: pagination.limit,
+    };
   }
 }
