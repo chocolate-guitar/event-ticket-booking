@@ -201,3 +201,56 @@ describe('POST /api/events/:id/book: unknown event', () => {
     },
   );
 });
+
+describe('POST /api/events/:id/book: an event that has started (decision 1c)', () => {
+  // Half an hour after the test's "now", so the logged-in token (valid for an hour) is still good at the boundary.
+  const startsAt = new Date(now.getTime() + 30 * 60 * 1000);
+
+  it('still books one millisecond before the event starts', async () => {
+    const event = await createEventRow(prisma, { startsAt, seatsAvailable: 10 });
+    clock.set(new Date(startsAt.getTime() - 1));
+
+    const response = await book(event.id, { tickets: 2 });
+
+    expect(response.status).toBe(201);
+    expect((await prisma.event.findUniqueOrThrow({ where: { id: event.id } })).seatsAvailable).toBe(
+      8,
+    );
+    expect(await prisma.booking.count()).toBe(1);
+  });
+
+  it('answers 422 EVENT_STARTED at exactly the start time, and books nothing', async () => {
+    const event = await createEventRow(prisma, { startsAt, seatsAvailable: 10 });
+    clock.set(startsAt);
+
+    const response = await book(event.id, { tickets: 2 });
+
+    expect(response.status).toBe(422);
+    expect(response.body.error.code).toBe('EVENT_STARTED');
+    await expectNothingBooked(event.id, 10);
+  });
+
+  it('answers 422 EVENT_STARTED one millisecond after the start time, and books nothing', async () => {
+    const event = await createEventRow(prisma, { startsAt, seatsAvailable: 10 });
+    clock.set(new Date(startsAt.getTime() + 1));
+
+    const response = await book(event.id, { tickets: 2 });
+
+    expect(response.status).toBe(422);
+    expect(response.body.error.code).toBe('EVENT_STARTED');
+    await expectNothingBooked(event.id, 10);
+  });
+
+  it('answers 422 EVENT_STARTED for an event that began long ago, and books nothing', async () => {
+    const event = await createEventRow(prisma, {
+      startsAt: new Date('2020-01-01T00:00:00.000Z'),
+      seatsAvailable: 10,
+    });
+
+    const response = await book(event.id, { tickets: 1 });
+
+    expect(response.status).toBe(422);
+    expect(response.body.error.code).toBe('EVENT_STARTED');
+    await expectNothingBooked(event.id, 10);
+  });
+});
