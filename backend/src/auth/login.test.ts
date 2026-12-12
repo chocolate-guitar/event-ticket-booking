@@ -86,4 +86,16 @@ describe('POST /api/auth/login', () => {
     expect(response.status).toBe(200);
     expect(response.body.user.email).toBe('asha@example.com');
   });
+
+  it.each([
+    ['an empty body', {}],
+    ['no password', { email: 'asha@example.com' }],
+    ['no email', { password: 'correct-horse' }],
+    ['a non-string email', { email: 123, password: 'correct-horse' }],
+  ])('rejects %s with 400', async (_label, body) => {
+    const response = await request(app).post('/api/auth/login').send(body);
+
+    expect(response.status).toBe(400);
+    expect(response.body.error.code).toBe('VALIDATION_ERROR');
+  });
 });
