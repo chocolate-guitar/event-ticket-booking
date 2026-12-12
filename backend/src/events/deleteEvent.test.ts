@@ -4,6 +4,7 @@ import { createTestApp } from '../../test/helpers/app.js';
 import { createUserAndLogin, type LoggedInUser } from '../../test/helpers/auth.js';
 import { FakeClock } from '../../test/helpers/clock.js';
 import { createTestPrisma, resetDatabase } from '../../test/helpers/db.js';
+import { createBookingRow } from '../../test/helpers/bookings.js';
 import { createEventRow } from '../../test/helpers/events.js';
 
 const prisma = createTestPrisma();
@@ -89,4 +90,25 @@ describe('DELETE /api/events/:id: malformed id', () => {
       expect(response.body.error.code).toBe('EVENT_NOT_FOUND');
     },
   );
+});
+
+describe('DELETE /api/events/:id: events with bookings', () => {
+  it('answers 409 EVENT_HAS_BOOKINGS when the event has a confirmed booking, and changes nothing', async () => {
+    const user = await createUserAndLogin(app, prisma, 'USER');
+    const event = await createEventRow(prisma, { code: 'BOOKED', seatsAvailable: 8 });
+    const booking = await createBookingRow(prisma, user.id, event.id, { tickets: 2 });
+
+    const response = await deleteEvent(event.id);
+
+    expect(response.status).toBe(409);
+    expect(response.body.error.code).toBe('EVENT_HAS_BOOKINGS');
+    expect(await prisma.event.findUniqueOrThrow({ where: { id: event.id } })).toMatchObject({
+      code: 'BOOKED',
+      seatsAvailable: 8,
+    });
+    expect(await prisma.booking.findUniqueOrThrow({ where: { id: booking.id } })).toMatchObject({
+      tickets: 2,
+      status: 'CONFIRMED',
+    });
+  });
 });
