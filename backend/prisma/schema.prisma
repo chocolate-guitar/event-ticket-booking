@@ -27,3 +27,21 @@ model User {
 
   @@map("users")
 }
+
+model Event {
+  id             String   @id @default(uuid()) @db.Uuid
+  /// Stored trimmed and uppercased, so " abc-1 " and "ABC-1" are one code (design decision 4).
+  code           String   @unique
+  name           String
+  venue          String
+  category       String
+  /// The instant the event begins. It has started when startsAt <= now (design decision 1c).
+  startsAt       DateTime @map("starts_at")
+  /// Integer minor units (cents), never a float (design decision 7).
+  priceMinor     Int      @map("price_minor")
+  seatsAvailable Int      @map("seats_available")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  @@index([startsAt])
+  @@map("events")
+}
