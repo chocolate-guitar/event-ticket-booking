@@ -239,3 +239,55 @@ describe('BookingService.cancel', () => {
     expect(bookings.cancelCalls).toEqual([]);
   });
 });
+
+describe('BookingService.listMine', () => {
+  const firstPage = { page: 1, limit: 10, offset: 0 };
+
+  it("returns only the caller's bookings, newest first, with the event and canCancel", async () => {
+    const event = events.seed({ startsAt: at(60_000), code: 'EV-1' });
+    const older = bookings.seed({
+      userId: 'user-1',
+      eventId: event.id,
+      bookedAt: at(-2000),
+    });
+    const newer = bookings.seed({ userId: 'user-1', eventId: event.id, bookedAt: at(-1000) });
+    bookings.seed({ userId: 'user-2', eventId: event.id });
+
+    const result = await service.listMine('user-1', firstPage);
+
+    expect(result.data.map((item) => item.id)).toEqual([newer.id, older.id]);
+    expect(result.data[0]).toMatchObject({
+      event: { id: event.id, code: 'EV-1' },
+      canCancel: true,
+    });
+    expect(result).toMatchObject({ total: 2, page: 1, limit: 10 });
+  });
+
+  it('pages the list and reports the total of all of them', async () => {
+    const event = events.seed({ startsAt: at(60_000) });
+    for (let n = 1; n <= 5; n += 1) {
+      bookings.seed({ userId: 'user-1', eventId: event.id, bookedAt: at(-n * 1000) });
+    }
+
+    const result = await service.listMine('user-1', { page: 3, limit: 2, offset: 4 });
+
+    expect(result.data).toHaveLength(1);
+    expect(result).toMatchObject({ total: 5, page: 3, limit: 2 });
+  });
+
+  it('says canCancel is false once the clock reaches the start, and for a cancelled booking', async () => {
+    const started = events.seed({ startsAt: at(0) });
+    const upcoming = events.seed({ startsAt: at(60_000) });
+    bookings.seed({ userId: 'user-1', eventId: started.id, bookedAt: at(-3000) });
+    bookings.seed({
+      userId: 'user-1',
+      eventId: upcoming.id,
+      bookedAt: at(-2000),
+      status: 'CANCELLED',
+    });
+
+    const result = await service.listMine('user-1', firstPage);
+
+    expect(result.data.map((item) => item.canCancel)).toEqual([false, false]);
+  });
+});
