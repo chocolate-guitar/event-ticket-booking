@@ -49,7 +49,15 @@ export const createEventSchema = z
     name: requiredText('Name', MAX_NAME_LENGTH),
     venue: requiredText('Venue', MAX_VENUE_LENGTH),
     category: requiredText('Category', MAX_CATEGORY_LENGTH),
-    startsAt: z.coerce.date(),
+    // Requires a timezone (Z or an offset): without one the same text means different instants on
+    // different machines. The message shows a valid example so the client can fix it.
+    startsAt: z.iso
+      .datetime({
+        offset: true,
+        error:
+          'Start time must be an ISO 8601 date and time with a timezone, e.g. 2030-02-01T19:00:00Z',
+      })
+      .transform((text) => new Date(text)),
     price: priceSchema,
     seatsAvailable: z
       .number()
