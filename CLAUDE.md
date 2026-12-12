@@ -156,6 +156,20 @@ The Vitest scripts pass `--configLoader bundle` (it avoids a Vite warning about 
 
 12. **Test environment config.** All environment reads go through one config module. Rate limiting is configurable so tests are not throttled, except the rate-limit test itself.
 
+13. **Event field limits.** `seatsAvailable` on create is a whole number from 0 to 1,000,000 (0 allows a sold-out event). Code is at most 50 characters, name 200, venue 200, category 100. Name, venue and category are trimmed and must not be blank. Each limit is tested on both sides.
+
+14. **`startsAt` format.** An ISO 8601 date-time with a timezone (`Z` or an offset). A bare date, a date-time without a timezone, a number or `null` is a 400, because without a timezone the same text means different instants on different machines. Responses return UTC ISO strings.
+
+15. **Ids in paths.** A `:id` that is not a UUID can never match an event, so it gets the same 404 `EVENT_NOT_FOUND` as an unknown id, not a 400 and not a database error.
+
+16. **PUT is a partial update.** Only the fields sent change. A body with no known field (`{}` or only unknown fields) is a 400. Every field sent must pass the same rule as on create. Editing a started event's other fields is allowed (see decision 5: the date check applies only to a changed `startsAt`).
+
+17. **DELETE returns 204** with an empty body. An event that has already started can be deleted if it has no bookings. The service checks for bookings first (409 `EVENT_HAS_BOOKINGS`); the repository also maps the foreign-key refusal to the same error, for a booking made between the check and the delete.
+
+18. **Booking total column.** `bookings.total_price_minor` is BIGINT: the maximum price (1,000,000.00) times just 22 tickets already overflows a 32-bit INT.
+
+19. **Error codes added in Phase 2.** `MALFORMED_JSON` (400, invalid JSON body), `EVENT_IN_THE_PAST` (400), `EVENT_NOT_FOUND` (404), `EVENT_CODE_ALREADY_EXISTS` (409), `EVENT_HAS_BOOKINGS` (409). Listing includes sold-out events (the frontend disables Book rather than hiding them).
+
 ## Phases
 
 0. Setup: repo, tooling, docker-compose, test database setup, health-check test. Nothing more (no CI).
