@@ -29,10 +29,7 @@ export class EventService {
    * @throws EventCodeAlreadyExistsError when the code is taken (raised by the repository)
    */
   async create(input: CreateEventInput): Promise<PublicEvent> {
-    // An event that starts at this very instant counts as started, so equality is refused too.
-    if (input.startsAt.getTime() <= this.clock.now().getTime()) {
-      throw new EventInThePastError();
-    }
+    this.assertInTheFuture(input.startsAt);
     return toPublicEvent(await this.events.create(input));
   }
 
@@ -66,9 +63,8 @@ export class EventService {
       }
       // Only a changed start time must be in the future: an event that has already started can still
       // have its name or price corrected, and resending its own start time is not a change.
-      const changed = input.startsAt.getTime() !== current.startsAt.getTime();
-      if (changed && input.startsAt.getTime() <= this.clock.now().getTime()) {
-        throw new EventInThePastError();
+      if (input.startsAt.getTime() !== current.startsAt.getTime()) {
+        this.assertInTheFuture(input.startsAt);
       }
     }
     const updated = await this.events.update(id, input);
@@ -76,5 +72,12 @@ export class EventService {
       throw new EventNotFoundError();
     }
     return toPublicEvent(updated);
+  }
+
+  /** An event that starts at this very instant counts as started, so equal to now is refused too. */
+  private assertInTheFuture(startsAt: Date): void {
+    if (startsAt.getTime() <= this.clock.now().getTime()) {
+      throw new EventInThePastError();
+    }
   }
 }
