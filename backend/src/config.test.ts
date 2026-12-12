@@ -27,6 +27,14 @@ describe('loadConfig: other settings', () => {
     expect(loadConfig(env).bcryptRounds).toBe(10);
   });
 
+  it('uses the cheapest sensible bcrypt cost (4) when NODE_ENV is test', () => {
+    expect(loadConfig({ ...env, NODE_ENV: 'test' }).bcryptRounds).toBe(4);
+  });
+
+  it.each(['production', 'development', ''])('keeps cost 10 when NODE_ENV is %j', (nodeEnv) => {
+    expect(loadConfig({ ...env, NODE_ENV: nodeEnv }).bcryptRounds).toBe(10);
+  });
+
   it('reads PORT and DATABASE_URL from the environment', () => {
     const config = loadConfig({
       ...env,
