@@ -16,10 +16,15 @@ export interface AppConfig {
   jwtExpiresInSeconds: number;
   /** bcrypt work factor: higher is slower and harder to brute-force. */
   bcryptRounds: number;
+  /** The one browser origin allowed to call the API: where the frontend is served from. */
+  corsOrigin: string;
 }
 
 /** Thrown at startup when the environment is unusable. The message says what to fix. */
 export class ConfigError extends Error {}
+
+/** The Vite dev server's address, so local development works without any setting. */
+const DEFAULT_CORS_ORIGIN = 'http://localhost:5173';
 
 const DEFAULT_BCRYPT_ROUNDS = 10;
 /** bcrypt's minimum cost: hashing is about 60x faster than at 10, which keeps the test suite quick. */
@@ -53,5 +58,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     jwtExpiresInSeconds: 60 * 60,
     bcryptRounds: loadBcryptRounds(env),
     databaseUrl: loadDatabaseUrl(env),
+    corsOrigin: env.CORS_ORIGIN ?? DEFAULT_CORS_ORIGIN,
   };
 }
