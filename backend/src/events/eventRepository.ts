@@ -15,7 +15,10 @@ export class PrismaEventRepository implements EventRepository {
   constructor(private readonly prisma: PrismaClient) {}
 
   listStartingAfter(instant: Date): Promise<Event[]> {
-    return this.prisma.event.findMany({ where: { startsAt: { gt: instant } } });
+    return this.prisma.event.findMany({
+      where: { startsAt: { gt: instant } },
+      orderBy: { startsAt: 'asc' },
+    });
   }
 
   async create(newEvent: NewEvent): Promise<Event> {
