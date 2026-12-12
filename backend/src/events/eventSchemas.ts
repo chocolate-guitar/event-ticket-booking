@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { InvalidMoneyError, toMinorUnits } from '../shared/money.js';
+import { EventNotFoundError } from './errors.js';
 
 /**
  * Turns the JSON price into minor units. The conversion lives in shared/money.ts; this only adapts
@@ -89,3 +90,15 @@ export const updateEventSchema = z
 export type UpdateEventInput = z.infer<typeof updateEventSchema>;
 
 export type CreateEventInput = z.infer<typeof createEventSchema>;
+
+/**
+ * Reads the :id path parameter. An id that is not a UUID cannot belong to any event (and would make
+ * the database fail with a type error), so it is reported as "not found" like any unknown id.
+ */
+export function parseEventId(raw: unknown): string {
+  const parsed = z.uuid().safeParse(raw);
+  if (!parsed.success) {
+    throw new EventNotFoundError();
+  }
+  return parsed.data;
+}
