@@ -7,13 +7,18 @@ import { z } from 'zod';
 export const emailSchema = z.string().trim().toLowerCase().pipe(z.email('Invalid email address'));
 
 const MIN_PASSWORD_LENGTH = 8;
+/** bcrypt only reads the first 72 bytes, so anything longer would silently be truncated. */
+const MAX_PASSWORD_BYTES = 72;
 
 export const registerSchema = z.object({
   name: z.string(),
   email: emailSchema,
   password: z
     .string()
-    .min(MIN_PASSWORD_LENGTH, `Password must be at least ${MIN_PASSWORD_LENGTH} characters`),
+    .min(MIN_PASSWORD_LENGTH, `Password must be at least ${MIN_PASSWORD_LENGTH} characters`)
+    .refine((value) => Buffer.byteLength(value, 'utf8') <= MAX_PASSWORD_BYTES, {
+      message: `Password must be at most ${MAX_PASSWORD_BYTES} bytes`,
+    }),
 });
 
 export type RegisterInput = z.infer<typeof registerSchema>;
