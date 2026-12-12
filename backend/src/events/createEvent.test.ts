@@ -389,3 +389,27 @@ describe('POST /api/events: no events in the past', () => {
     expect(response.body.startsAt).toBe(at(1));
   });
 });
+
+describe('POST /api/events: unknown fields', () => {
+  it('ignores fields it does not know, such as a client-chosen id or priceMinor, instead of rejecting or storing them', async () => {
+    const response = await request(app)
+      .post('/api/events')
+      .set('Authorization', admin.authorization)
+      .send(
+        validEventBody({
+          id: '00000000-0000-4000-8000-000000000000',
+          priceMinor: 1,
+          createdAt: '1999-01-01T00:00:00Z',
+          isFeatured: true,
+        }),
+      );
+
+    expect(response.status).toBe(201);
+    expect(response.body.id).not.toBe('00000000-0000-4000-8000-000000000000');
+    expect(Object.keys(response.body).sort()).toEqual(
+      ['category', 'code', 'id', 'name', 'price', 'seatsAvailable', 'startsAt', 'venue'].sort(),
+    );
+    const row = await prisma.event.findUniqueOrThrow({ where: { id: response.body.id } });
+    expect(row.priceMinor).toBe(1999);
+  });
+});
