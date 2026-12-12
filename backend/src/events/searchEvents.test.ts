@@ -645,3 +645,114 @@ describe('GET /api/events/search: invalid prices and price ranges', () => {
     expect(response.status).toBe(200);
   });
 });
+
+describe('GET /api/events/search: combined filters are ANDed', () => {
+  beforeEach(async () => {
+    const day = (n: number) => new Date(`2030-03-0${n}T12:00:00.000Z`);
+    await createEventRow(prisma, {
+      code: 'X-MATCH',
+      name: 'Spring Jazz Night',
+      venue: 'Blue Hall',
+      category: 'concert',
+      startsAt: day(2),
+      priceMinor: 3000,
+    });
+    await createEventRow(prisma, {
+      code: 'X-NAME-ONLY',
+      name: 'Spring Jazz Night',
+      venue: 'Green Arena',
+      category: 'theatre',
+      startsAt: day(5),
+      priceMinor: 9000,
+    });
+    await createEventRow(prisma, {
+      code: 'X-VENUE-ONLY',
+      name: 'Rock Show',
+      venue: 'Blue Hall',
+      category: 'theatre',
+      startsAt: day(6),
+      priceMinor: 9000,
+    });
+    await createEventRow(prisma, {
+      code: 'X-CHEAP',
+      name: 'Spring Jazz Night',
+      venue: 'Blue Hall',
+      category: 'concert',
+      startsAt: day(2),
+      priceMinor: 500,
+    });
+    await createEventRow(prisma, {
+      code: 'X-LATE',
+      name: 'Spring Jazz Night',
+      venue: 'Blue Hall',
+      category: 'concert',
+      startsAt: day(8),
+      priceMinor: 3000,
+    });
+  });
+
+  it('returns only events that match every filter', async () => {
+    const response = await searchEvents({
+      name: 'jazz',
+      venue: 'blue',
+      category: 'Concert',
+      dateFrom: '2030-03-01T00:00:00Z',
+      dateTo: '2030-03-04T00:00:00Z',
+      minPrice: '10',
+      maxPrice: '50',
+    });
+
+    expect(response.status).toBe(200);
+    expect(codes(response.body)).toEqual(['X-MATCH']);
+    expect(response.body.total).toBe(1);
+  });
+
+  it('name and venue together exclude an event that matches only one of them', async () => {
+    const response = await searchEvents({ name: 'jazz', venue: 'blue' });
+
+    expect(codes(response.body)).toEqual(['X-CHEAP', 'X-MATCH', 'X-LATE']);
+  });
+
+  it('category and price together exclude a cheap event of the right category', async () => {
+    const response = await searchEvents({ category: 'concert', minPrice: '10' });
+
+    expect(codes(response.body)).toEqual(['X-MATCH', 'X-LATE']);
+  });
+
+  it('date range and price together narrow each other', async () => {
+    const response = await searchEvents({
+      dateFrom: '2030-03-05T00:00:00Z',
+      maxPrice: '50',
+    });
+
+    expect(codes(response.body)).toEqual(['X-LATE']);
+  });
+
+  it('keeps total and paging consistent with the combined filters', async () => {
+    const response = await searchEvents({ name: 'jazz', venue: 'blue', page: '2', limit: '2' });
+
+    expect(codes(response.body)).toEqual(['X-LATE']);
+    expect(response.body).toMatchObject({ total: 3, page: 2, limit: 2 });
+  });
+
+  it('returns an empty page when the filters together match nothing, though each alone would', async () => {
+    const response = await searchEvents({ category: 'theatre', venue: 'blue', name: 'jazz' });
+
+    expect(response.body).toEqual({ data: [], total: 0, page: 1, limit: 10 });
+  });
+
+  it('still returns only upcoming events with every filter given', async () => {
+    await createEventRow(prisma, {
+      code: 'X-STARTED',
+      name: 'Spring Jazz Night',
+      venue: 'Blue Hall',
+      category: 'concert',
+      startsAt: at(-1),
+      priceMinor: 3000,
+    });
+
+    const response = await searchEvents({ name: 'jazz', venue: 'blue', category: 'concert' });
+
+    expect(codes(response.body)).not.toContain('X-STARTED');
+  });
+});
