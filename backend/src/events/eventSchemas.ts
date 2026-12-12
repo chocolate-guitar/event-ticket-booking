@@ -6,7 +6,7 @@ import { EventNotFoundError } from './errors.js';
  * Turns the JSON price into minor units. The conversion lives in shared/money.ts; this only adapts
  * its error into a validation issue, so the response names the field ("price: ...").
  */
-const priceSchema = z.unknown().transform((value, ctx) => {
+function priceToMinorUnits(value: unknown, ctx: z.RefinementCtx): number {
   try {
     return toMinorUnits(value);
   } catch (error) {
@@ -16,7 +16,9 @@ const priceSchema = z.unknown().transform((value, ctx) => {
     }
     throw error;
   }
-});
+}
+
+const priceSchema = z.unknown().transform(priceToMinorUnits);
 
 const MAX_CODE_LENGTH = 50;
 const MAX_NAME_LENGTH = 200;
@@ -118,6 +120,18 @@ const searchDate = z.iso
   .transform((text) => new Date(text))
   .optional();
 
+/**
+ * A price bound, read from query-string text. The regex only keeps JS from reading text it would
+ * accept as a number ("0x10", " 5", "1e3"); the money rules (at most 2 decimals, range) are still
+ * decided by priceSchema, so there is one place that converts prices (decision 7).
+ */
+const searchPrice = z
+  .string()
+  .regex(/^\d+(\.\d+)?$/, new InvalidMoneyError().message)
+  .transform(Number)
+  .transform(priceToMinorUnits)
+  .optional();
+
 export const searchEventsSchema = z
   .object({
     name: z.string().trim().optional(),
@@ -125,13 +139,26 @@ export const searchEventsSchema = z
     category: z.string().trim().optional(),
     dateFrom: searchDate,
     dateTo: searchDate,
+    minPrice: searchPrice,
+    maxPrice: searchPrice,
   })
   // Compared as instants, so "10:00-05:00" correctly counts as later than "12:00Z". Equal is fine.
   .refine(
     ({ dateFrom, dateTo }) =>
       dateFrom === undefined || dateTo === undefined || dateFrom.getTime() <= dateTo.getTime(),
     { path: ['dateFrom'], message: 'must not be after dateTo' },
-  );
+  )
+  .refine(
+    ({ minPrice, maxPrice }) =>
+      minPrice === undefined || maxPrice === undefined || minPrice <= maxPrice,
+    { path: ['minPrice'], message: 'must not be greater than maxPrice' },
+  )
+  // Like create, everything behind the API names the unit: "...Minor" is integer cents.
+  .transform(({ minPrice, maxPrice, ...rest }) => ({
+    ...rest,
+    ...(minPrice === undefined ? {} : { minPriceMinor: minPrice }),
+    ...(maxPrice === undefined ? {} : { maxPriceMinor: maxPrice }),
+  }));
 
 export type SearchEventsInput = z.infer<typeof searchEventsSchema>;
 

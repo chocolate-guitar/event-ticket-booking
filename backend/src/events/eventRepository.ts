@@ -22,6 +22,10 @@ export interface EventFilters {
   dateFrom?: Date;
   /** Events starting at this instant or earlier. */
   dateTo?: Date;
+  /** Events priced at this many minor units (cents) or more. */
+  minPriceMinor?: number;
+  /** Events priced at this many minor units (cents) or less. */
+  maxPriceMinor?: number;
 }
 
 /** All event persistence goes through this interface so services can be tested with fakes. */
@@ -76,7 +80,7 @@ export class PrismaEventRepository implements EventRepository {
 
   async search(
     instant: Date,
-    { name, venue, category, dateFrom, dateTo }: EventFilters,
+    { name, venue, category, dateFrom, dateTo, minPriceMinor, maxPriceMinor }: EventFilters,
     { limit, offset }: Pagination,
   ): Promise<{ events: Event[]; total: number }> {
     const where = {
@@ -85,6 +89,14 @@ export class PrismaEventRepository implements EventRepository {
         ...(dateFrom === undefined ? {} : { gte: dateFrom }),
         ...(dateTo === undefined ? {} : { lte: dateTo }),
       },
+      ...(minPriceMinor === undefined && maxPriceMinor === undefined
+        ? {}
+        : {
+            priceMinor: {
+              ...(minPriceMinor === undefined ? {} : { gte: minPriceMinor }),
+              ...(maxPriceMinor === undefined ? {} : { lte: maxPriceMinor }),
+            },
+          }),
       ...(name === undefined ? {} : { name: { contains: name, mode: 'insensitive' as const } }),
       ...(venue === undefined ? {} : { venue: { contains: venue, mode: 'insensitive' as const } }),
       ...(category === undefined
