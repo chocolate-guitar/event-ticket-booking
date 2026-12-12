@@ -14,6 +14,8 @@ export interface Pagination {
   offset: number;
 }
 
+/** Query values must be plain digits: Number() would also accept " 2", "1e1", "0x10" and ["3"]. */
+const PLAIN_DIGITS = /^\d+$/;
 const DEFAULT_PAGE = 1;
 const DEFAULT_LIMIT = 10;
 /** One response never carries more than this many rows, however many the client asks for. */
@@ -35,7 +37,7 @@ function readWholeNumber(
   if (raw === undefined) {
     return fallback;
   }
-  const value = Number(raw);
+  const value = typeof raw === 'string' && PLAIN_DIGITS.test(raw) ? Number(raw) : Number.NaN;
   if (!Number.isInteger(value) || value < 1 || value > max) {
     const range = max === Number.POSITIVE_INFINITY ? 'at least 1' : `between 1 and ${max}`;
     throw new InvalidPaginationError(`${name} must be a whole number ${range}`);
