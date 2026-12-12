@@ -1,7 +1,8 @@
 import { EventNotFoundError } from '../events/errors.js';
 import type { EventRepository } from '../events/eventRepository.js';
 import type { Clock } from '../shared/clock.js';
-import { EventStartedError, NotEnoughSeatsError } from './errors.js';
+import { ForbiddenError } from '../shared/errors.js';
+import { BookingNotFoundError, EventStartedError, NotEnoughSeatsError } from './errors.js';
 import { toPublicBooking, type PublicBooking } from './booking.js';
 import type { BookingRepository } from './bookingRepository.js';
 
@@ -44,8 +45,16 @@ export class BookingService {
   /**
    * Cancels a booking and gives its tickets back to the event.
    * @throws BookingNotFoundError when no booking has this id
+   * @throws ForbiddenError when the booking belongs to someone else
    */
-  async cancel(_userId: string, bookingId: string): Promise<PublicBooking> {
+  async cancel(userId: string, bookingId: string): Promise<PublicBooking> {
+    const booking = await this.bookings.findById(bookingId);
+    if (!booking) {
+      throw new BookingNotFoundError();
+    }
+    if (booking.userId !== userId) {
+      throw new ForbiddenError('Only the user who made a booking can cancel it');
+    }
     return toPublicBooking(await this.bookings.cancel(bookingId));
   }
 }

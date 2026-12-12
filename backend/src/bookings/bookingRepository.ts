@@ -24,6 +24,8 @@ export interface BookingRepository {
    * @throws BookingNotFoundError when no booking has this id
    */
   cancel(bookingId: string): Promise<Booking>;
+  /** The booking with this id, or null if there is none. */
+  findById(id: string): Promise<Booking | null>;
 }
 
 /** Maps a database row to the app's Booking: the table's created_at is the booking time. */
@@ -80,6 +82,11 @@ export class PrismaBookingRepository implements BookingRepository {
       });
       return toBooking(row);
     });
+  }
+
+  async findById(id: string): Promise<Booking | null> {
+    const row = await this.prisma.booking.findUnique({ where: { id } });
+    return row && toBooking(row);
   }
 
   async cancel(bookingId: string): Promise<Booking> {

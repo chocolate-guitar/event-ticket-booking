@@ -161,6 +161,10 @@ export class InMemoryBookingRepository implements BookingRepository {
     return booking;
   }
 
+  async findById(id: string): Promise<Booking | null> {
+    return this.bookings.find((booking) => booking.id === id) ?? null;
+  }
+
   async cancel(bookingId: string): Promise<Booking> {
     const index = this.bookings.findIndex((booking) => booking.id === bookingId);
     const booking = this.bookings[index];
