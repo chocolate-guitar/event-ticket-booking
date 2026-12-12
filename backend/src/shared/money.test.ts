@@ -36,3 +36,16 @@ describe('toMinorUnits negatives', () => {
     expect(() => toMinorUnits(price)).toThrow(InvalidMoneyError);
   });
 });
+
+describe('toMinorUnits non-finite numbers and exponent notation', () => {
+  // String(1e21) is "1e+21" and String(1e-7) is "1e-7": numbers that look fine but are not plain decimals.
+  it.each([
+    ['NaN', Number.NaN],
+    ['Infinity', Number.POSITIVE_INFINITY],
+    ['-Infinity', Number.NEGATIVE_INFINITY],
+    ['1e21', 1e21],
+    ['1e-7', 1e-7],
+  ])('rejects %s', (_label, price) => {
+    expect(() => toMinorUnits(price)).toThrow(InvalidMoneyError);
+  });
+});
