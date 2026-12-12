@@ -165,7 +165,7 @@ export class InMemoryBookingRepository implements BookingRepository {
     return this.bookings.find((booking) => booking.id === id) ?? null;
   }
 
-  async cancel(bookingId: string): Promise<Booking> {
+  async cancel(bookingId: string, _cancelledAt: Date): Promise<Booking> {
     const index = this.bookings.findIndex((booking) => booking.id === bookingId);
     const booking = this.bookings[index];
     if (!booking) throw new BookingNotFoundError();

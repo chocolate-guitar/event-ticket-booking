@@ -71,9 +71,10 @@ export class BookingService {
       // Bookings keep their event (onDelete: Restrict), so this means it was deleted just now.
       throw new EventNotFoundError();
     }
-    if (event.startsAt.getTime() <= this.clock.now().getTime()) {
+    const cancelledAt = this.clock.now();
+    if (event.startsAt.getTime() <= cancelledAt.getTime()) {
       throw new CancellationClosedError();
     }
-    return toPublicBooking(await this.bookings.cancel(bookingId));
+    return toPublicBooking(await this.bookings.cancel(bookingId, cancelledAt));
   }
 }

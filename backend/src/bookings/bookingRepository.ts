@@ -21,9 +21,10 @@ export interface BookingRepository {
   book(newBooking: NewBooking): Promise<Booking>;
   /**
    * Marks the booking cancelled and returns it.
+   * @param cancelledAt the Clock reading for this cancellation
    * @throws BookingNotFoundError when no booking has this id
    */
-  cancel(bookingId: string): Promise<Booking>;
+  cancel(bookingId: string, cancelledAt: Date): Promise<Booking>;
   /** The booking with this id, or null if there is none. */
   findById(id: string): Promise<Booking | null>;
 }
@@ -89,7 +90,7 @@ export class PrismaBookingRepository implements BookingRepository {
     return row && toBooking(row);
   }
 
-  async cancel(bookingId: string): Promise<Booking> {
+  async cancel(bookingId: string, _cancelledAt: Date): Promise<Booking> {
     try {
       // One transaction: the status change and the seats coming back succeed or fail together.
       return await this.prisma.$transaction(async (tx) => {
