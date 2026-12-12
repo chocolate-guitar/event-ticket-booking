@@ -94,4 +94,14 @@ describe('POST /api/bookings/:id/cancel: success', () => {
     const row = await prisma.booking.findUniqueOrThrow({ where: { id: booking.id } });
     expect(row.status).toBe('CANCELLED');
   });
+
+  it('gives the booking\'s tickets back to the seats available', async () => {
+    const { event, booking } = await bookedEvent({ tickets: 3, seatsAvailable: 7 });
+
+    const response = await cancel(booking.id, owner.authorization);
+
+    expect(response.status).toBe(200);
+    const after = await prisma.event.findUniqueOrThrow({ where: { id: event.id } });
+    expect(after.seatsAvailable).toBe(10);
+  });
 });
