@@ -78,3 +78,17 @@ describe('parsePagination only accepts plain digits', () => {
     expect(attempt).toThrow(new RegExp(name));
   });
 });
+
+describe('parsePagination offset overflow', () => {
+  it('rejects a page so large that the offset is no longer an exactly representable integer', () => {
+    const attempt = () => parsePagination({ page: '9007199254740991', limit: '100' });
+
+    expect(attempt).toThrow(InvalidPaginationError);
+    expect(attempt).toThrow(/page/);
+  });
+
+  it('accepts the largest page whose offset is still exact', () => {
+    const lastExactPage = Math.floor(Number.MAX_SAFE_INTEGER / 100);
+    expect(parsePagination({ page: String(lastExactPage), limit: '100' }).page).toBe(lastExactPage);
+  });
+});
