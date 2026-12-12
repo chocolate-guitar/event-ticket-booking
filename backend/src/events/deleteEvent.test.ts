@@ -111,4 +111,30 @@ describe('DELETE /api/events/:id: events with bookings', () => {
       status: 'CONFIRMED',
     });
   });
+
+  it('also answers 409 when the only booking is cancelled (history is kept either way)', async () => {
+    const user = await createUserAndLogin(app, prisma, 'USER');
+    const event = await createEventRow(prisma, { code: 'WAS-BOOKED' });
+    await createBookingRow(prisma, user.id, event.id, { status: 'CANCELLED' });
+
+    const response = await deleteEvent(event.id);
+
+    expect(response.status).toBe(409);
+    expect(response.body.error.code).toBe('EVENT_HAS_BOOKINGS');
+    expect(await prisma.event.count()).toBe(1);
+    expect(await prisma.booking.count()).toBe(1);
+  });
+
+  it('only counts bookings of this event: a booking on another event does not block it', async () => {
+    const user = await createUserAndLogin(app, prisma, 'USER');
+    const booked = await createEventRow(prisma, { code: 'HAS-ONE' });
+    const free = await createEventRow(prisma, { code: 'HAS-NONE' });
+    await createBookingRow(prisma, user.id, booked.id);
+
+    const response = await deleteEvent(free.id);
+
+    expect(response.status).toBe(204);
+    expect(await prisma.event.count()).toBe(1);
+    expect(await prisma.booking.count()).toBe(1);
+  });
 });
