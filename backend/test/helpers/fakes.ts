@@ -59,13 +59,16 @@ export class InMemoryEventRepository implements EventRepository {
 
   async search(
     instant: Date,
-    { name }: EventFilters,
+    { name, venue }: EventFilters,
     { limit, offset }: Pagination,
   ): Promise<{ events: Event[]; total: number }> {
     const matches = this.all()
       .filter((event) => event.startsAt > instant)
       .filter(
         (event) => name === undefined || event.name.toLowerCase().includes(name.toLowerCase()),
+      )
+      .filter(
+        (event) => venue === undefined || event.venue.toLowerCase().includes(venue.toLowerCase()),
       )
       .sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime() || a.code.localeCompare(b.code));
     return { events: matches.slice(offset, offset + limit), total: matches.length };

@@ -14,6 +14,8 @@ export type EventChanges = Partial<
 export interface EventFilters {
   /** Part of the name, ignoring case. */
   name?: string;
+  /** Part of the venue, ignoring case. */
+  venue?: string;
 }
 
 /** All event persistence goes through this interface so services can be tested with fakes. */
@@ -68,12 +70,13 @@ export class PrismaEventRepository implements EventRepository {
 
   async search(
     instant: Date,
-    { name }: EventFilters,
+    { name, venue }: EventFilters,
     { limit, offset }: Pagination,
   ): Promise<{ events: Event[]; total: number }> {
     const where = {
       startsAt: { gt: instant },
       ...(name === undefined ? {} : { name: { contains: name, mode: 'insensitive' as const } }),
+      ...(venue === undefined ? {} : { venue: { contains: venue, mode: 'insensitive' as const } }),
     };
     // One transaction, so the page and the total describe the same moment.
     const [events, total] = await this.prisma.$transaction([
