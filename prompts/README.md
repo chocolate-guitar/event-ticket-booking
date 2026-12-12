@@ -15,11 +15,16 @@ This folder holds the AI chat history for this project, as the assessment asks.
 | `claude-code/0076c7e5-dee6-4849-b0a6-fe10d7d779cb.jsonl` | 2026-12-12 12:35 | 2026-12-12 14:04 | 3,265,046 bytes |
 | `claude-code/5dc166d4-f642-4dac-9f2e-752e3332ed5a.jsonl` | 2026-12-12 14:08 | 2026-12-12 15:26 | 1,383,492 bytes |
 | `claude-code/f3fe6302-30cb-4f89-8ecf-4f6d35fb762d.jsonl` | 2026-12-12 15:26 | 2026-12-12 16:02 | 2,172,740 bytes |
+| `claude-code/e3191814-a913-4a24-8d0b-30c7c29ac2e3.jsonl` | 2026-12-12 16:02 | 2026-12-12 19:14 | 1,978,566 bytes |
+| `claude-code/e3191814/subagents/agent-a5ee7a4d45c671024.jsonl` | 2026-12-12 16:17 | 2026-12-12 16:18 | 488,036 bytes |
 
-All four sessions are finished, so these exports are complete.
+All five sessions are finished, so these exports are complete.
 
-The session that copied the fourth file (`e3191814-a913-4a24-8d0b-30c7c29ac2e3.jsonl`, started with `/clear`
-after `f3fe6302`) is not included, because it was still running when the copy was made. It can be added
+The last row is a subagent transcript that the `e3191814` session spawned. It is kept under the
+same folder layout it has in `~/.claude/projects/`, next to its parent session.
+
+The session that copied the fifth file (`73a98dd4-56e9-460a-a86a-315c9e72ffff.jsonl`, started with `/clear`
+after `e3191814`) is not included, because it was still running when the copy was made. It can be added
 once it has ended.
 
 Some tests and the seed script use obviously fake values (for example `admin-pass-123` and
