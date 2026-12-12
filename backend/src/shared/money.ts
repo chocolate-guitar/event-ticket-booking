@@ -20,6 +20,10 @@ const PRICE_FORMAT = /^\d+(\.\d{1,2})?$/;
  * digits with integer arithmetic, because 0.29 * 100 is 28.999999999999996.
  */
 export function toMinorUnits(price: unknown): number {
+  // Check the type first: the string "19.99" and the array [19.99] print like a valid price.
+  if (typeof price !== 'number') {
+    throw new InvalidMoneyError();
+  }
   const text = String(price);
   if (!PRICE_FORMAT.test(text)) {
     throw new InvalidMoneyError();
