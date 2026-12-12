@@ -1,7 +1,16 @@
 import type { PasswordHasher } from '../auth/passwordHasher.js';
+import { registerSchema } from '../auth/authSchemas.js';
 import { ConfigError } from '../config.js';
 import { EmailAlreadyRegisteredError } from '../auth/errors.js';
 import type { UserRepository } from '../auth/userRepository.js';
+
+const ADMIN_NAME = 'Administrator';
+
+/** Maps a register-schema field back to the environment variable the person has to fix. */
+const ENV_NAME_BY_FIELD: Record<string, string> = {
+  email: 'ADMIN_EMAIL',
+  password: 'ADMIN_PASSWORD',
+};
 
 export type SeedResult = 'created' | 'already-exists';
 
@@ -12,11 +21,20 @@ export async function seedAdmin(
   hasher: PasswordHasher,
 ): Promise<SeedResult> {
   const { email, password } = readCredentials(env);
+  // Same rules as sign-up (valid email, password length), and the same email normalisation.
+  const parsed = registerSchema.safeParse({ name: ADMIN_NAME, email, password });
+  if (!parsed.success) {
+    throw new ConfigError(
+      parsed.error.issues
+        .map((issue) => `${ENV_NAME_BY_FIELD[String(issue.path[0])] ?? 'ADMIN'}: ${issue.message}`)
+        .join('; '),
+    );
+  }
   try {
     await users.create({
-      name: 'Administrator',
-      email: email.trim().toLowerCase(),
-      passwordHash: await hasher.hash(password),
+      name: parsed.data.name,
+      email: parsed.data.email,
+      passwordHash: await hasher.hash(parsed.data.password),
       role: 'ADMIN',
     });
   } catch (error) {
