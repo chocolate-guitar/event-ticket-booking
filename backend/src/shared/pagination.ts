@@ -25,7 +25,12 @@ const MAX_LIMIT = 100;
 export function parsePagination(query: { page?: unknown; limit?: unknown }): Pagination {
   const page = readWholeNumber('page', query.page, DEFAULT_PAGE);
   const limit = readWholeNumber('limit', query.limit, DEFAULT_LIMIT, MAX_LIMIT);
-  return { page, limit, offset: (page - 1) * limit };
+  const offset = (page - 1) * limit;
+  // Beyond 2^53 a JS number cannot hold the offset exactly, so the database would skip the wrong rows.
+  if (!Number.isSafeInteger(offset)) {
+    throw new InvalidPaginationError('page is too large');
+  }
+  return { page, limit, offset };
 }
 
 function readWholeNumber(
