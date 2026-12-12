@@ -20,3 +20,10 @@ export class BookingNotFoundError extends AppError {
     super(404, 'BOOKING_NOT_FOUND', 'Booking not found');
   }
 }
+
+/** 409: a booking can be cancelled only once. */
+export class BookingAlreadyCancelledError extends AppError {
+  constructor() {
+    super(409, 'BOOKING_ALREADY_CANCELLED', 'This booking has already been cancelled');
+  }
+}
