@@ -25,6 +25,8 @@ const MAX_CODE_LENGTH = 50;
 const MAX_NAME_LENGTH = 200;
 const MAX_VENUE_LENGTH = 200;
 const MAX_CATEGORY_LENGTH = 100;
+/** A sanity ceiling, far below the 32-bit column limit, so a typo cannot overflow the database. */
+export const MAX_SEATS = 1_000_000;
 
 export const eventCodeSchema = z
   .string()
@@ -49,7 +51,11 @@ export const createEventSchema = z
     category: requiredText('Category', MAX_CATEGORY_LENGTH),
     startsAt: z.coerce.date(),
     price: priceSchema,
-    seatsAvailable: z.number().int(),
+    seatsAvailable: z
+      .number()
+      .int('Seats must be a whole number')
+      .min(0, 'Seats cannot be negative')
+      .max(MAX_SEATS, `Seats must be at most ${MAX_SEATS}`),
   })
   // The API says "price"; everything behind it says "priceMinor" so the unit is never in doubt.
   .transform(({ price, ...rest }) => ({ ...rest, priceMinor: price }));
