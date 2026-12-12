@@ -26,3 +26,10 @@ export class ForbiddenError extends AppError {
     super(403, 'FORBIDDEN', message);
   }
 }
+
+/** 429: the caller has used up their request budget for now (decision 25). */
+export class TooManyRequestsError extends AppError {
+  constructor() {
+    super(429, 'RATE_LIMITED', 'Too many requests, please try again later');
+  }
+}
