@@ -39,6 +39,7 @@ npm run test:watch                   # TDD loop
 npm run test:coverage                # coverage report
 npm run lint && npm run typecheck
 npm run check                        # the quality gate: lint, then typecheck, then all tests; stops at the first failure
+npm run check:red                    # for test: (red) commits only: lint and typecheck, no tests
 npx prisma migrate dev               # create/apply migrations on the dev database
 npm run seed                         # create the admin from ADMIN_EMAIL / ADMIN_PASSWORD
 
@@ -65,7 +66,7 @@ The Vitest scripts pass `--configLoader bundle` (it avoids a Vite warning about 
 - Conventional prefixes: `chore`, `test`, `feat`, `fix`, `refactor`, `docs`, `ci`.
 - The repo is created with `git init -b main`. The first commit is a small `chore: setup` commit (docs, CLAUDE.md, .gitignore only).
 - Small, frequent commits narrating the red/green/refactor journey. No unrelated changes in one commit.
-- Run `npm run check` before every commit, never commit while it fails.
+- Run `npm run check` before every commit and never commit while it fails, except `test:` (red) commits. For those, run `npm run check:red` (lint and typecheck only), and the only failures allowed are the new tests, failing on an assertion, not on an import error or typo.
 - **Never rewrite history:** no `git commit --amend`, no `git rebase`, no squashing. If something is wrong in an old commit, fix it in a new commit.
 - **Every AI-assisted commit ends with exactly this one trailer, placed after two blank lines (as the kata says), and nothing else attributing an AI:**
 
