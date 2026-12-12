@@ -303,3 +303,39 @@ describe('GET /api/events/search: name filter', () => {
     expect(response.body.total).toBe(0);
   });
 });
+
+describe('GET /api/events/search: venue filter', () => {
+  beforeEach(async () => {
+    await createEventRow(prisma, { code: 'V-1', venue: 'City Hall', startsAt: at(1_000) });
+    await createEventRow(prisma, { code: 'V-2', venue: 'Riverside Arena', startsAt: at(2_000) });
+    await createEventRow(prisma, { code: 'V-3', venue: 'HALL of Mirrors', startsAt: at(3_000) });
+  });
+
+  it('matches part of the venue, ignoring case', async () => {
+    const response = await searchEvents({ venue: 'hall' });
+
+    expect(response.status).toBe(200);
+    expect(codes(response.body)).toEqual(['V-1', 'V-3']);
+    expect(response.body.total).toBe(2);
+  });
+
+  it('matches in the middle of a venue, with spaces around the text ignored', async () => {
+    const response = await searchEvents({ venue: '  verSide ' });
+
+    expect(codes(response.body)).toEqual(['V-2']);
+  });
+
+  it('returns an empty page when no venue matches', async () => {
+    const response = await searchEvents({ venue: 'stadium' });
+
+    expect(response.body).toEqual({ data: [], total: 0, page: 1, limit: 10 });
+  });
+
+  it('does not match the name text, only the venue', async () => {
+    await createEventRow(prisma, { code: 'V-4', name: 'Arena Rock', venue: 'Quiet Room' });
+
+    const response = await searchEvents({ venue: 'arena' });
+
+    expect(codes(response.body)).toEqual(['V-2']);
+  });
+});
