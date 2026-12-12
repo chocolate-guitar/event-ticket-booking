@@ -1,3 +1,4 @@
+import type { Event } from '../events/event.js';
 import { fromMinorUnits } from '../shared/money.js';
 
 export type BookingStatus = 'CONFIRMED' | 'CANCELLED';
@@ -40,5 +41,48 @@ export function toPublicBooking(booking: Booking): PublicBooking {
     totalPrice: fromMinorUnits(Number(booking.totalPriceMinor)),
     status: booking.status,
     bookedAt: booking.bookedAt.toISOString(),
+  };
+}
+
+/** A booking together with the event it is for, as the repository reads them in one go. */
+export interface BookingWithEvent {
+  booking: Booking;
+  event: Event;
+}
+
+/** One entry of "my bookings": the booking's own fields plus the details of its event. */
+export interface MyBooking {
+  id: string;
+  tickets: number;
+  price: number;
+  totalPrice: number;
+  status: BookingStatus;
+  bookedAt: string;
+  event: {
+    id: string;
+    code: string;
+    name: string;
+    venue: string;
+    startsAt: string;
+  };
+}
+
+export function toMyBooking({ booking, event }: BookingWithEvent): MyBooking {
+  // The booking's money fields are converted by toPublicBooking, the one place that does it.
+  const { id, tickets, price, totalPrice, status, bookedAt } = toPublicBooking(booking);
+  return {
+    id,
+    tickets,
+    price,
+    totalPrice,
+    status,
+    bookedAt,
+    event: {
+      id: event.id,
+      code: event.code,
+      name: event.name,
+      venue: event.venue,
+      startsAt: event.startsAt.toISOString(),
+    },
   };
 }

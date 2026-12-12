@@ -1,6 +1,6 @@
 import { EventNotFoundError } from '../events/errors.js';
 import { Prisma, type PrismaClient } from '../generated/prisma/client.js';
-import type { Booking } from './booking.js';
+import type { Booking, BookingWithEvent } from './booking.js';
 import {
   BookingAlreadyCancelledError,
   BookingNotFoundError,
@@ -35,8 +35,8 @@ export interface BookingRepository {
   cancel(bookingId: string, cancelledAt: Date): Promise<Booking>;
   /** The booking with this id, or null if there is none. */
   findById(id: string): Promise<Booking | null>;
-  /** Every booking this user made. */
-  listByUser(userId: string): Promise<Booking[]>;
+  /** Every booking this user made, each with its event. */
+  listByUser(userId: string): Promise<BookingWithEvent[]>;
 }
 
 /** Maps a database row to the app's Booking: the table's created_at is the booking time. */
@@ -100,8 +100,12 @@ export class PrismaBookingRepository implements BookingRepository {
     return row && toBooking(row);
   }
 
-  async listByUser(userId: string): Promise<Booking[]> {
-    return (await this.prisma.booking.findMany({ where: { userId } })).map(toBooking);
+  async listByUser(userId: string): Promise<BookingWithEvent[]> {
+    const rows = await this.prisma.booking.findMany({
+      where: { userId },
+      include: { event: true },
+    });
+    return rows.map(({ event, ...row }) => ({ booking: toBooking(row), event }));
   }
 
   async cancel(bookingId: string, cancelledAt: Date): Promise<Booking> {

@@ -10,7 +10,7 @@ import {
   EventStartedError,
   NotEnoughSeatsError,
 } from './errors.js';
-import { toPublicBooking, type PublicBooking } from './booking.js';
+import { toMyBooking, toPublicBooking, type PublicBooking } from './booking.js';
 import type { BookingRepository } from './bookingRepository.js';
 
 /** The business rules for bookings. It never touches HTTP or the database library directly. */
@@ -82,6 +82,6 @@ export class BookingService {
   /** The caller's own bookings, as one page of the paginated list shape. */
   async listMine(userId: string, { page, limit }: Pagination) {
     const bookings = await this.bookings.listByUser(userId);
-    return { data: bookings.map(({ id }) => ({ id })), total: bookings.length, page, limit };
+    return { data: bookings.map(toMyBooking), total: bookings.length, page, limit };
   }
 }

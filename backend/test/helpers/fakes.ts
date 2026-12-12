@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { Booking } from '../../src/bookings/booking.js';
+import type { Booking, BookingWithEvent } from '../../src/bookings/booking.js';
 import type { BookingRepository, NewBooking } from '../../src/bookings/bookingRepository.js';
 import {
   BookingAlreadyCancelledError,
@@ -169,8 +169,14 @@ export class InMemoryBookingRepository implements BookingRepository {
     return this.bookings.find((booking) => booking.id === id) ?? null;
   }
 
-  async listByUser(userId: string): Promise<Booking[]> {
-    return this.bookings.filter((booking) => booking.userId === userId);
+  async listByUser(userId: string): Promise<BookingWithEvent[]> {
+    const mine = this.bookings.filter((booking) => booking.userId === userId);
+    return Promise.all(
+      mine.map(async (booking) => ({
+        booking,
+        event: (await this.events.findById(booking.eventId))!,
+      })),
+    );
   }
 
   /** The cancelledAt value of every cancel() call, so a test can see which time the service passed. */
