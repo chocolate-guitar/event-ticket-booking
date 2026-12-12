@@ -176,6 +176,15 @@ The Vitest scripts pass `--configLoader bundle` (it avoids a Vite warning about 
 
 21. **Frontend sends full ISO dates.** The frontend must send `startsAt` as a full ISO 8601 string with a timezone (for example `date.toISOString()`), never a bare date or a `datetime-local` value as typed (see decision 14). The date picker converts the user's local time to an ISO string with a timezone before sending.
 
+22. **Search (`GET /api/events/search`).** Refines decision 6. It returns only upcoming events (`startsAt > now`, decision 1c), soonest first, in the same `{ data, total, page, limit }` shape as the list, so a `dateFrom` in the past never brings back started events. Every filter is optional and all given filters are ANDed:
+    - `name`, `venue`: case-insensitive partial match. `category`: case-insensitive exact match.
+    - `dateFrom`, `dateTo`: inclusive on `startsAt`, exact to the millisecond. Like `startsAt` (decision 14) they must be ISO 8601 with a timezone: a bare date, a date-time without a timezone, a number or an empty value is a 400.
+    - `minPrice`, `maxPrice`: inclusive, decimals in the query string (digits with an optional fraction only, so `1e3`, `0x10`, ` 5` and `-1` are 400). The text is converted by the one money helper (decision 7), so more than 2 decimals or over 1,000,000.00 is a 400.
+    - `dateFrom` > `dateTo` or `minPrice` > `maxPrice` is a 400 naming both parameters (compared as instants and as cents); equal bounds are fine.
+    - Text filters are trimmed. A blank one (an empty search box sends `name=`) means no filter. A repeated parameter is a 400. Unknown query parameters are stripped (decision 1a).
+    - `%`, `_` and `\` in search text are matched literally: Prisma sends `contains` and case-insensitive `equals` to `ILIKE` unescaped, so the repository escapes the text with `shared/likePattern.ts`.
+    - `GET /search` is registered before any `/:id` route. There is no `GET /:id` yet; a guard test is in place for when one is added.
+
 ## Phases
 
 0. Setup: repo, tooling, docker-compose, test database setup, health-check test. Nothing more (no CI).
