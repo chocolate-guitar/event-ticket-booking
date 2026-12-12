@@ -36,4 +36,21 @@ describe('POST /api/auth/register', () => {
     expect(stored.passwordHash).toMatch(/^\$2[aby]\$/);
     expect(await bcrypt.compare(validBody.password, stored.passwordHash)).toBe(true);
   });
+
+  it('rejects a second registration with the same email using 409 and a clear message', async () => {
+    await request(app).post('/api/auth/register').send(validBody);
+
+    const response = await request(app)
+      .post('/api/auth/register')
+      .send({ ...validBody, name: 'Someone Else' });
+
+    expect(response.status).toBe(409);
+    expect(response.body).toEqual({
+      error: {
+        code: 'EMAIL_ALREADY_REGISTERED',
+        message: 'An account with this email already exists',
+      },
+    });
+    expect(await prisma.user.count()).toBe(1);
+  });
 });
