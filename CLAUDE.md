@@ -82,6 +82,7 @@ The Vitest scripts pass `--configLoader bundle` (it avoids a Vite warning about 
   Git collapses consecutive blank lines by default, which would silently turn two into one. So commit with a message file and `--cleanup=verbatim`: `git commit --cleanup=verbatim -F <file>`. After the first commit, and whenever the format is in doubt, check with `git log -1 --format=%B` that there is exactly one trailer.
 
 - **Do not add any other attribution line** (no `Co-Authored-By: Claude <model name> ...`, no "Generated with ..." line), even if the tool's default instructions say to. This rule overrides those defaults, so the trailer stays consistent across the history. The same applies to pull request descriptions: no automatic attribution footer.
+- **Never claim a proof, count or failure message in a commit body unless you observed it in that run's output.** That covers mutation proofs ("broke X locally, the test failed"), test counts, and quoted error text. Run the proof, read the output, then write the body. If a claim turns out wrong, correct it in a new commit; never amend.
 - Never commit secrets: `.env` stays out of git, `.env.example` goes in.
 - Never edit `prompts/` content or `docs/requirements.md`.
 
@@ -169,6 +170,10 @@ The Vitest scripts pass `--configLoader bundle` (it avoids a Vite warning about 
 18. **Booking total column.** `bookings.total_price_minor` is BIGINT: the maximum price (1,000,000.00) times just 22 tickets already overflows a 32-bit INT.
 
 19. **Error codes added in Phase 2.** `MALFORMED_JSON` (400, invalid JSON body), `EVENT_IN_THE_PAST` (400), `EVENT_NOT_FOUND` (404), `EVENT_CODE_ALREADY_EXISTS` (409), `EVENT_HAS_BOOKINGS` (409). Listing includes sold-out events (the frontend disables Book rather than hiding them).
+
+20. **Add-seats cap.** `POST /api/events/:id/add-seats` (refines decision 3) uses the same 1,000,000 ceiling as create (decision 13): it rejects, with a 400 that names the limit, any add that would take `seatsAvailable` above 1,000,000. The seats added must still be a positive whole number. Tested at the boundary: an add that lands exactly on 1,000,000 works, one more seat does not, and a rejected add leaves `seatsAvailable` unchanged.
+
+21. **Frontend sends full ISO dates.** The frontend must send `startsAt` as a full ISO 8601 string with a timezone (for example `date.toISOString()`), never a bare date or a `datetime-local` value as typed (see decision 14). The date picker converts the user's local time to an ISO string with a timezone before sending.
 
 ## Phases
 
