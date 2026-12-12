@@ -268,3 +268,70 @@ describe('PUT /api/events/:id: empty body', () => {
     );
   });
 });
+
+describe('PUT /api/events/:id: moving an event in time', () => {
+  // Design decisions 1c and 5: a changed start time must be strictly after now. The check applies only
+  // when startsAt is supplied AND differs from the stored value, so a started event can still be edited.
+  const at = (offsetMs: number) => new Date(now.getTime() + offsetMs);
+
+  it.each([
+    ['1 ms before now', -1],
+    ['exactly now', 0],
+    ['a year ago', -365 * 24 * 60 * 60 * 1000],
+  ])(
+    'answers 400 EVENT_IN_THE_PAST when startsAt is moved to %s, and changes nothing',
+    async (_label, offsetMs) => {
+      const event = await createEventRow(prisma, { name: 'Untouched' });
+
+      const response = await updateEvent(event.id, {
+        name: 'Should not apply',
+        startsAt: at(offsetMs).toISOString(),
+      });
+
+      expect(response.status).toBe(400);
+      expect(response.body.error.code).toBe('EVENT_IN_THE_PAST');
+      const row = await prisma.event.findUniqueOrThrow({ where: { id: event.id } });
+      expect(row.name).toBe('Untouched');
+      expect(row.startsAt.toISOString()).toBe(FUTURE_START);
+    },
+  );
+
+  it('accepts a new start 1 ms after now', async () => {
+    const event = await createEventRow(prisma);
+
+    const response = await updateEvent(event.id, { startsAt: at(1).toISOString() });
+
+    expect(response.status).toBe(200);
+    expect(response.body.startsAt).toBe(at(1).toISOString());
+  });
+
+  it('does not check the date when startsAt is left out, even for an event that has started', async () => {
+    const started = await createEventRow(prisma, { startsAt: at(-60_000), name: 'Old name' });
+
+    const response = await updateEvent(started.id, { name: 'Corrected name' });
+
+    expect(response.status).toBe(200);
+    expect(response.body.name).toBe('Corrected name');
+  });
+
+  it('does not treat an unchanged startsAt as a change, even for an event that has started', async () => {
+    const started = await createEventRow(prisma, { startsAt: at(-60_000), name: 'Old name' });
+
+    const response = await updateEvent(started.id, {
+      name: 'Corrected name',
+      startsAt: at(-60_000).toISOString(),
+    });
+
+    expect(response.status).toBe(200);
+    expect(response.body.name).toBe('Corrected name');
+  });
+
+  it('lets an event that has started be rescheduled to the future', async () => {
+    const started = await createEventRow(prisma, { startsAt: at(-60_000) });
+
+    const response = await updateEvent(started.id, { startsAt: at(60_000).toISOString() });
+
+    expect(response.status).toBe(200);
+    expect(response.body.startsAt).toBe(at(60_000).toISOString());
+  });
+});
