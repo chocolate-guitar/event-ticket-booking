@@ -185,6 +185,12 @@ The Vitest scripts pass `--configLoader bundle` (it avoids a Vite warning about 
     - `%`, `_` and `\` in search text are matched literally: Prisma sends `contains` and case-insensitive `equals` to `ILIKE` unescaped, so the repository escapes the text with `shared/likePattern.ts`.
     - `GET /search` is registered before any `/:id` route. There is no `GET /:id` yet; a guard test is in place for when one is added.
 
+23. **Booking and add-seats (Phase 5).** Refines decisions 3, 8 and 20.
+    - `POST /api/events/:id/book` takes `{ "tickets": n }` (a JSON whole number >= 1; a string or 1.5 is a 400) and answers 201 with `{ id, userId, eventId, tickets, price, totalPrice, status, bookedAt }`. `price` is the unit price at booking time and `totalPrice` the total, both decimals. `bookedAt` is the injected `Clock` reading, stored in `bookings.created_at`. Admins can book too.
+    - Check order: 401, 400 (body), 404 (unknown or malformed id), 422 `EVENT_STARTED` (`startsAt <= now`), 422 `NOT_ENOUGH_SEATS` (including sold out). A count above the seats the service has just read is refused before the database, so an absurd number such as 5000000000 is a 422 and never reaches the 32-bit seat column. The repository's single conditional update (`seats_available >= tickets`) is still the guard that stops two simultaneous bookings overselling.
+    - `POST /api/events/:id/add-seats` (admin only) takes `{ "seats": n }`, a whole number from 1 to 1,000,000, and answers 200 with the event. Check order: 401, 403, 400 (body), 404, then 400 `SEATS_LIMIT_EXCEEDED` when the add would take the event above 1,000,000. The ceiling check and the increment are one conditional UPDATE, so they are atomic with bookings. Adding seats to an event that has started is allowed.
+    - New error codes: `EVENT_STARTED` (422), `NOT_ENOUGH_SEATS` (422), `SEATS_LIMIT_EXCEEDED` (400).
+
 ## Phases
 
 0. Setup: repo, tooling, docker-compose, test database setup, health-check test. Nothing more (no CI).
