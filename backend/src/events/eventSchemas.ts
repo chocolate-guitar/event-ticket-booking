@@ -17,9 +17,15 @@ const priceSchema = z.unknown().transform((value, ctx) => {
   }
 });
 
+/**
+ * Codes are normalised here, once, before any uniqueness check, so " con-001 " and "CON-001"
+ * are the same code everywhere (create, update, duplicate detection).
+ */
+export const eventCodeSchema = z.string().trim().toUpperCase();
+
 export const createEventSchema = z
   .object({
-    code: z.string(),
+    code: eventCodeSchema,
     name: z.string(),
     venue: z.string(),
     category: z.string(),
