@@ -20,6 +20,10 @@ function buildApp(): Express {
   return app;
 }
 
+function validToken(): Promise<string> {
+  return tokens.issue({ id: 'user-123', role: 'USER' });
+}
+
 describe('authenticate', () => {
   it('rejects a request without an Authorization header with 401', async () => {
     const response = await request(buildApp()).get('/protected');
@@ -39,5 +43,23 @@ describe('authenticate', () => {
 
     expect(response.status).toBe(200);
     expect(response.body.user).toEqual({ id: 'user-123', role: 'USER' });
+  });
+
+  it.each([
+    ['a token that is not a JWT', () => 'Bearer garbage'],
+    ['a JWT-shaped string with junk parts', () => 'Bearer a.b.c'],
+    ['the Bearer word with no token', () => 'Bearer'],
+    ['a different auth scheme', () => 'Basic dXNlcjpwYXNz'],
+    ['a valid token under the wrong scheme', async () => `Token ${await validToken()}`],
+    ['a valid token with no scheme at all', async () => validToken()],
+  ])('rejects %s with 401', async (_label, makeHeader) => {
+    const response = await request(buildApp())
+      .get('/protected')
+      .set('Authorization', await makeHeader());
+
+    expect(response.status).toBe(401);
+    expect(response.body).toEqual({
+      error: { code: 'UNAUTHENTICATED', message: 'Invalid or expired token' },
+    });
   });
 });
