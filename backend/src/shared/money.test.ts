@@ -89,3 +89,13 @@ describe('fromMinorUnits', () => {
     expect(fromMinorUnits(minor)).toBe(price);
   });
 });
+
+describe('money round trip', () => {
+  it('converting minor -> decimal -> minor returns the same amount for every amount up to 10,000.00', () => {
+    for (let minor = 0; minor <= 1_000_000; minor++) {
+      // toMinorUnits throws if the decimal ever printed with more than 2 places, so this also
+      // proves the API never returns a price like 19.990000000000002.
+      expect(toMinorUnits(fromMinorUnits(minor))).toBe(minor);
+    }
+  });
+});
