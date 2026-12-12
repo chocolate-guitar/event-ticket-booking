@@ -142,3 +142,15 @@ describe('POST /api/bookings/:id/cancel: already cancelled', () => {
     await expectUntouched({ id: booking.id, status: 'CANCELLED' }, seatsAfterFirst);
   });
 });
+
+describe('POST /api/bookings/:id/cancel: event started', () => {
+  it('answers 422 CANCELLATION_CLOSED once the event has started, and changes nothing', async () => {
+    const { event, booking } = await bookedEvent({ startsInMs: -60_000 });
+
+    const response = await cancel(booking.id, owner.authorization);
+
+    expect(response.status).toBe(422);
+    expect(response.body.error.code).toBe('CANCELLATION_CLOSED');
+    await expectUntouched(booking, event);
+  });
+});
