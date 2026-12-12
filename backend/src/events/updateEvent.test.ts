@@ -104,3 +104,18 @@ describe('PUT /api/events/:id: authorisation', () => {
     expect(row).toMatchObject({ name: 'Untouched', priceMinor: 1000 });
   });
 });
+
+describe('PUT /api/events/:id: unknown event', () => {
+  it('answers 404 EVENT_NOT_FOUND for an id that does not exist, and creates nothing', async () => {
+    const other = await createEventRow(prisma, { code: 'OTHER', name: 'Other event' });
+
+    const response = await updateEvent('00000000-0000-4000-8000-000000000000', { name: 'Ghost' });
+
+    expect(response.status).toBe(404);
+    expect(response.body.error.code).toBe('EVENT_NOT_FOUND');
+    expect(await prisma.event.count()).toBe(1);
+    expect((await prisma.event.findUniqueOrThrow({ where: { id: other.id } })).name).toBe(
+      'Other event',
+    );
+  });
+});
