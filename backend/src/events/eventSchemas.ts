@@ -132,11 +132,18 @@ const searchPrice = z
   .transform(priceToMinorUnits)
   .optional();
 
+/** Text filters: spaces are dropped, and what is left blank (an empty search box) is no filter. */
+const searchText = z
+  .string()
+  .trim()
+  .transform((text) => (text === '' ? undefined : text))
+  .optional();
+
 export const searchEventsSchema = z
   .object({
-    name: z.string().trim().optional(),
-    venue: z.string().trim().optional(),
-    category: z.string().trim().optional(),
+    name: searchText,
+    venue: searchText,
+    category: searchText,
     dateFrom: searchDate,
     dateTo: searchDate,
     minPrice: searchPrice,
