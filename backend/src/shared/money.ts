@@ -8,7 +8,11 @@ export class InvalidMoneyError extends AppError {
 }
 
 const MINOR_UNITS_PER_MAJOR = 100;
-const MAX_DECIMAL_PLACES = 2;
+/**
+ * Digits, optionally a point and one or two more digits. Anchored on the number's own text, so a
+ * sign, exponent ("1e21"), "NaN" or a third decimal place all fail the match.
+ */
+const PRICE_FORMAT = /^\d+(\.\d{1,2})?$/;
 
 /**
  * Converts a decimal price to integer minor units (cents) without ever multiplying a float by 100.
@@ -16,10 +20,11 @@ const MAX_DECIMAL_PLACES = 2;
  * digits with integer arithmetic, because 0.29 * 100 is 28.999999999999996.
  */
 export function toMinorUnits(price: unknown): number {
-  const [whole = '0', fraction = ''] = String(price).split('.');
-  if (fraction.length > MAX_DECIMAL_PLACES) {
+  const text = String(price);
+  if (!PRICE_FORMAT.test(text)) {
     throw new InvalidMoneyError();
   }
+  const [whole = '0', fraction = ''] = text.split('.');
   return Number(whole) * MINOR_UNITS_PER_MAJOR + Number(fraction.padEnd(2, '0'));
 }
 
