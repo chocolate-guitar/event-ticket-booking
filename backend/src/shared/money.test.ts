@@ -65,3 +65,13 @@ describe('toMinorUnits non-number input', () => {
     expect(() => toMinorUnits(value)).toThrow(InvalidMoneyError);
   });
 });
+
+describe('toMinorUnits maximum', () => {
+  it('accepts exactly the sanity maximum of 1,000,000.00', () => {
+    expect(toMinorUnits(1_000_000)).toBe(100_000_000);
+  });
+
+  it.each([1_000_000.01, 1_000_001, 99_999_999])('rejects %s, above the maximum', (price) => {
+    expect(() => toMinorUnits(price)).toThrow(InvalidMoneyError);
+  });
+});
