@@ -3,7 +3,7 @@ import { createBookingRow } from '../../test/helpers/bookings.js';
 import { createTestPrisma, resetDatabase } from '../../test/helpers/db.js';
 import { createEventRow } from '../../test/helpers/events.js';
 import { PrismaBookingRepository } from './bookingRepository.js';
-import { BookingAlreadyCancelledError } from './errors.js';
+import { BookingAlreadyCancelledError, CancellationClosedError } from './errors.js';
 
 const prisma = createTestPrisma();
 const repository = new PrismaBookingRepository(prisma);
@@ -41,6 +41,23 @@ describe('PrismaBookingRepository.cancel', () => {
 
     expect((await prisma.event.findUniqueOrThrow({ where: { id: event.id } })).seatsAvailable).toBe(
       8,
+    );
+  });
+
+  it('refuses a cancel made at the instant the event starts, with no service check in front', async () => {
+    const user = await createUser();
+    const event = await createEventRow(prisma, { seatsAvailable: 8, startsAt });
+    const booking = await createBookingRow(prisma, user.id, event.id, { tickets: 2 });
+
+    await expect(repository.cancel(booking.id, startsAt)).rejects.toBeInstanceOf(
+      CancellationClosedError,
+    );
+
+    expect((await prisma.event.findUniqueOrThrow({ where: { id: event.id } })).seatsAvailable).toBe(
+      8,
+    );
+    expect((await prisma.booking.findUniqueOrThrow({ where: { id: booking.id } })).status).toBe(
+      'CONFIRMED',
     );
   });
 });
