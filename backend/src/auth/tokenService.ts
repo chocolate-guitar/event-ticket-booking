@@ -1,4 +1,4 @@
-import { decodeJwt, SignJWT } from 'jose';
+import { jwtVerify, SignJWT } from 'jose';
 import type { Clock } from '../shared/clock.js';
 import type { UserRole } from './user.js';
 
@@ -25,12 +25,12 @@ export class TokenService {
   }
 
   /**
-   * Reads the user out of a token.
-   * NAIVE ON PURPOSE: this only decodes; the signature is not checked yet. The tampered-token
-   * test (next) forces real verification.
+   * Checks the signature (HS256 only, so a token cannot choose a weaker algorithm) and returns
+   * the user. Throws if the token is invalid. Expiry is checked against the injected clock in
+   * the next step.
    */
   async verify(token: string): Promise<{ id: string; role: UserRole }> {
-    const payload = decodeJwt(token);
+    const { payload } = await jwtVerify(token, this.key, { algorithms: ['HS256'] });
     return { id: payload.sub as string, role: payload['role'] as UserRole };
   }
 }
