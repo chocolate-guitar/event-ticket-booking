@@ -54,6 +54,30 @@ describe('GET /api/bookings/me: whose bookings', () => {
   });
 });
 
+describe('GET /api/bookings/me: order', () => {
+  it('lists the newest booking first', async () => {
+    const event = await createEventRow(prisma);
+    // Inserted oldest first, so the database's own row order cannot produce the expected answer.
+    const oldest = await createBookingRow(prisma, me.id, event.id, {
+      createdAt: new Date('2029-12-01T09:00:00.000Z'),
+    });
+    const middle = await createBookingRow(prisma, me.id, event.id, {
+      createdAt: new Date('2029-12-15T09:00:00.000Z'),
+    });
+    const newest = await createBookingRow(prisma, me.id, event.id, {
+      createdAt: new Date('2029-12-30T09:00:00.000Z'),
+    });
+
+    const response = await myBookings();
+
+    expect(response.body.data.map((item: { id: string }) => item.id)).toEqual([
+      newest.id,
+      middle.id,
+      oldest.id,
+    ]);
+  });
+});
+
 describe('GET /api/bookings/me: cancelled bookings', () => {
   it('includes cancelled bookings, marked CANCELLED', async () => {
     const event = await createEventRow(prisma);
