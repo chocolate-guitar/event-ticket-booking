@@ -13,3 +13,10 @@ export class NotEnoughSeatsError extends AppError {
     super(422, 'NOT_ENOUGH_SEATS', 'There are not enough seats left for that many tickets');
   }
 }
+
+/** 404: there is no booking with this id. */
+export class BookingNotFoundError extends AppError {
+  constructor() {
+    super(404, 'BOOKING_NOT_FOUND', 'Booking not found');
+  }
+}

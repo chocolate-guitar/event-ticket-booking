@@ -37,6 +37,6 @@ export function buildApiRoutes({ prisma, config, clock }: ContainerOptions): Api
   return [
     { path: '/auth', router: createAuthRouter(authService) },
     { path: '/events', router: createEventsRouter(eventService, bookingService, tokens) },
-    { path: '/bookings', router: createBookingsRouter(tokens) },
+    { path: '/bookings', router: createBookingsRouter(bookingService, tokens) },
   ];
 }
