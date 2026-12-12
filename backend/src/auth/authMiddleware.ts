@@ -1,5 +1,5 @@
 import type { RequestHandler } from 'express';
-import { UnauthenticatedError } from '../shared/errors.js';
+import { ForbiddenError, UnauthenticatedError } from '../shared/errors.js';
 import type { TokenService } from './tokenService.js';
 
 export interface AuthenticatedUser {
@@ -27,5 +27,15 @@ export function authenticate(tokens: TokenService): RequestHandler {
       throw new UnauthenticatedError('Invalid or expired token');
     }
     next();
+  };
+}
+
+/**
+ * Allows only callers with the given role. Must run after `authenticate`.
+ * NAIVE ON PURPOSE: it refuses everyone; the next test (an ADMIN gets through) forces the real check.
+ */
+export function requireRole(_role: AuthenticatedUser['role']): RequestHandler {
+  return (_req, _res, _next) => {
+    throw new ForbiddenError();
   };
 }

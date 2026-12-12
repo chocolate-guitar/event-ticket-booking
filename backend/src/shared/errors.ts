@@ -19,3 +19,10 @@ export class UnauthenticatedError extends AppError {
     super(401, 'UNAUTHENTICATED', message);
   }
 }
+
+/** 403: the caller is known but not allowed to do this. */
+export class ForbiddenError extends AppError {
+  constructor(message = 'You do not have permission to perform this action') {
+    super(403, 'FORBIDDEN', message);
+  }
+}
