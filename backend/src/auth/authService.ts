@@ -1,3 +1,4 @@
+import { InvalidCredentialsError } from './errors.js';
 import type { RegisterInput } from './authSchemas.js';
 import type { PasswordHasher } from './passwordHasher.js';
 import type { TokenService } from './tokenService.js';
@@ -24,8 +25,11 @@ export class AuthService {
     email: string;
     password: string;
   }): Promise<{ token: string; user: PublicUser }> {
-    // Deliberately incomplete: the next tests (wrong password, unknown email) drive the real checks.
+    // Unknown-email handling arrives with its own test; until then this assumes the user exists.
     const user = (await this.users.findByEmail(input.email))!;
+    if (!(await this.hasher.verify(input.password, user.passwordHash))) {
+      throw new InvalidCredentialsError();
+    }
     return { token: await this.tokens.issue(user), user: toPublicUser(user) };
   }
 }
