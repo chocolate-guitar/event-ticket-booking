@@ -1,4 +1,5 @@
 import { Prisma, type PrismaClient } from '../generated/prisma/client.js';
+import { escapeLikePattern } from '../shared/likePattern.js';
 import type { Pagination } from '../shared/pagination.js';
 import type { Event } from './event.js';
 import { EventCodeAlreadyExistsError, EventHasBookingsError } from './errors.js';
@@ -97,11 +98,15 @@ export class PrismaEventRepository implements EventRepository {
               ...(maxPriceMinor === undefined ? {} : { lte: maxPriceMinor }),
             },
           }),
-      ...(name === undefined ? {} : { name: { contains: name, mode: 'insensitive' as const } }),
-      ...(venue === undefined ? {} : { venue: { contains: venue, mode: 'insensitive' as const } }),
+      ...(name === undefined
+        ? {}
+        : { name: { contains: escapeLikePattern(name), mode: 'insensitive' as const } }),
+      ...(venue === undefined
+        ? {}
+        : { venue: { contains: escapeLikePattern(venue), mode: 'insensitive' as const } }),
       ...(category === undefined
         ? {}
-        : { category: { equals: category, mode: 'insensitive' as const } }),
+        : { category: { equals: escapeLikePattern(category), mode: 'insensitive' as const } }),
     };
     // One transaction, so the page and the total describe the same moment.
     const [events, total] = await this.prisma.$transaction([
