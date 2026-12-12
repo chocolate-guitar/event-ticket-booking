@@ -10,6 +10,10 @@ export function createEventsRouter(eventService: EventService, tokens: TokenServ
   // Every event endpoint needs a valid token, reads included (design decision 1b).
   router.use(authenticate(tokens));
 
+  router.get('/', async (_req, res) => {
+    res.json(await eventService.list());
+  });
+
   router.post('/', requireRole('ADMIN'), async (req, res) => {
     const event = await eventService.create(createEventSchema.parse(req.body));
     res.status(201).json(event);

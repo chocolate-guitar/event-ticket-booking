@@ -7,10 +7,15 @@ export type NewEvent = Omit<Event, 'id'>;
 /** All event persistence goes through this interface so services can be tested with fakes. */
 export interface EventRepository {
   create(newEvent: NewEvent): Promise<Event>;
+  list(): Promise<Event[]>;
 }
 
 export class PrismaEventRepository implements EventRepository {
   constructor(private readonly prisma: PrismaClient) {}
+
+  list(): Promise<Event[]> {
+    return this.prisma.event.findMany();
+  }
 
   async create(newEvent: NewEvent): Promise<Event> {
     try {

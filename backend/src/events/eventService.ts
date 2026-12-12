@@ -4,6 +4,15 @@ import { toPublicEvent, type PublicEvent } from './event.js';
 import type { EventRepository } from './eventRepository.js';
 import type { CreateEventInput } from './eventSchemas.js';
 
+/** One page of events plus the paging details clients need to build a pager. */
+export interface EventPage {
+  data: PublicEvent[];
+  /** How many events match in total, across all pages. */
+  total: number;
+  page: number;
+  limit: number;
+}
+
 /** The business rules for events. It never touches HTTP or the database library directly. */
 export class EventService {
   constructor(
@@ -24,5 +33,14 @@ export class EventService {
       throw new EventInThePastError();
     }
     return toPublicEvent(await this.events.create(input));
+  }
+
+  /**
+   * Lists events. Only the first, unfiltered, unpaged version exists so far.
+   * @returns every event in the paged response shape
+   */
+  async list(): Promise<EventPage> {
+    const events = await this.events.list();
+    return { data: events.map(toPublicEvent), total: events.length, page: 1, limit: 10 };
   }
 }
