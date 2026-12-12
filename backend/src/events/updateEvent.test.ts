@@ -132,3 +132,26 @@ describe('PUT /api/events/:id: malformed id', () => {
     },
   );
 });
+
+describe('PUT /api/events/:id: changing the code', () => {
+  it('normalises and stores a new code, trimmed and uppercased', async () => {
+    const event = await createEventRow(prisma, { code: 'OLD-CODE' });
+
+    const response = await updateEvent(event.id, { code: '  new-code ' });
+
+    expect(response.status).toBe(200);
+    expect(response.body.code).toBe('NEW-CODE');
+    expect((await prisma.event.findUniqueOrThrow({ where: { id: event.id } })).code).toBe(
+      'NEW-CODE',
+    );
+  });
+
+  it('lets an event keep its own code (no clash with itself)', async () => {
+    const event = await createEventRow(prisma, { code: 'KEEP-ME' });
+
+    const response = await updateEvent(event.id, { code: 'keep-me', name: 'Renamed' });
+
+    expect(response.status).toBe(200);
+    expect(response.body).toMatchObject({ code: 'KEEP-ME', name: 'Renamed' });
+  });
+});
