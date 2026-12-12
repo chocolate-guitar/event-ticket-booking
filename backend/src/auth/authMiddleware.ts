@@ -32,10 +32,13 @@ export function authenticate(tokens: TokenService): RequestHandler {
 
 /**
  * Allows only callers with the given role. Must run after `authenticate`.
- * NAIVE ON PURPOSE: it refuses everyone; the next test (an ADMIN gets through) forces the real check.
+ * If no user is on the request (the guard was used without `authenticate`) it denies, never allows.
  */
-export function requireRole(_role: AuthenticatedUser['role']): RequestHandler {
-  return (_req, _res, _next) => {
-    throw new ForbiddenError();
+export function requireRole(role: AuthenticatedUser['role']): RequestHandler {
+  return (req, _res, next) => {
+    if (req.user?.role !== role) {
+      throw new ForbiddenError();
+    }
+    next();
   };
 }
