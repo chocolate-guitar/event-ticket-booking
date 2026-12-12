@@ -53,4 +53,20 @@ describe('POST /api/auth/register', () => {
     });
     expect(await prisma.user.count()).toBe(1);
   });
+
+  it('trims and lowercases the email before storing it and before checking for duplicates', async () => {
+    const first = await request(app)
+      .post('/api/auth/register')
+      .send({ ...validBody, email: '  Asha@Example.COM  ' });
+
+    expect(first.status).toBe(201);
+    expect(first.body.email).toBe('asha@example.com');
+    const stored = await prisma.user.findFirstOrThrow();
+    expect(stored.email).toBe('asha@example.com');
+
+    const duplicate = await request(app)
+      .post('/api/auth/register')
+      .send({ ...validBody, email: 'ASHA@example.com' });
+    expect(duplicate.status).toBe(409);
+  });
 });
