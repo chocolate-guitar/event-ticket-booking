@@ -62,4 +62,29 @@ describe('authenticate', () => {
       error: { code: 'UNAUTHENTICATED', message: 'Invalid or expired token' },
     });
   });
+
+  it('rejects a token whose payload was altered after signing with 401', async () => {
+    const [header, , signature] = (await validToken()).split('.') as [string, string, string];
+    const forgedPayload = Buffer.from(
+      JSON.stringify({ sub: 'user-123', role: 'ADMIN', iat: 1, exp: 9999999999 }),
+    ).toString('base64url');
+
+    const response = await request(buildApp())
+      .get('/protected')
+      .set('Authorization', `Bearer ${header}.${forgedPayload}.${signature}`);
+
+    expect(response.status).toBe(401);
+    expect(response.body.error.message).toBe('Invalid or expired token');
+  });
+
+  it('rejects a token signed with a different secret with 401', async () => {
+    const stranger = new TokenService('another-secret-another-secret-0123456789', 3600, clock);
+    const token = await stranger.issue({ id: 'user-123', role: 'ADMIN' });
+
+    const response = await request(buildApp())
+      .get('/protected')
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(response.status).toBe(401);
+  });
 });
