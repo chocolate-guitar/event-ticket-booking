@@ -149,4 +149,14 @@ describe('POST /api/auth/register', () => {
     expect(response.body.name).toBe('Asha Rao');
     expect((await prisma.user.findFirstOrThrow()).name).toBe('Asha Rao');
   });
+
+  it('ignores a role sent in the body: the user is always created as USER', async () => {
+    const response = await request(app)
+      .post('/api/auth/register')
+      .send({ ...validBody, role: 'ADMIN' });
+
+    expect(response.status).toBe(201);
+    expect(response.body.role).toBe('USER');
+    expect((await prisma.user.findFirstOrThrow()).role).toBe('USER');
+  });
 });
