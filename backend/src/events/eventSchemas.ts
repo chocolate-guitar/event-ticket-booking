@@ -76,13 +76,23 @@ export const createEventSchema = z
   .transform(({ price, ...rest }) => ({ ...rest, priceMinor: price }));
 
 /**
+ * A field that must not be present at all. Seats change only through bookings, cancellations and
+ * add-seats (decision 3), so PUT refuses them loudly instead of stripping them: silently ignoring
+ * the field would hide a client mistake.
+ */
+const seatsNotEditable = z.undefined({
+  error:
+    'Seats can only be changed by booking, cancelling a booking, or POST /api/events/:id/add-seats',
+});
+
+/**
  * PUT sends only the fields to change. Each one that is present must still pass its full rule, which
  * is why the update schema is built from the same field schemas as create.
  */
 export const updateEventSchema = z
-  .object(eventDetailFields)
+  .object({ ...eventDetailFields, seats: seatsNotEditable, seatsAvailable: seatsNotEditable })
   .partial()
-  .transform(({ price, ...rest }) => ({
+  .transform(({ price, seats: _seats, seatsAvailable: _seatsAvailable, ...rest }) => ({
     ...rest,
     ...(price === undefined ? {} : { priceMinor: price }),
   }));
