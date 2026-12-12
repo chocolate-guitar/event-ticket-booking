@@ -1,0 +1,25 @@
+# Local PostgreSQL for development and tests.
+# One server, two databases: `event_booking` (dev) and `event_booking_test` (automated tests).
+# Credentials are throwaway local values, never used outside this machine.
+services:
+  db:
+    image: postgres:17-alpine
+    container_name: event-booking-db
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: event_booking
+    ports:
+      # 5433 on the host so it cannot clash with a Postgres already installed locally
+      - '5433:5432'
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      - ./docker/init-databases.sql:/docker-entrypoint-initdb.d/init-databases.sql:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U postgres -d event_booking']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  db-data:
