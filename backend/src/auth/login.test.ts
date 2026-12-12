@@ -61,4 +61,18 @@ describe('POST /api/auth/login', () => {
       error: { code: 'INVALID_CREDENTIALS', message: 'Invalid email or password' },
     });
   });
+
+  it('rejects an unknown email with the same 401 response as a wrong password', async () => {
+    await registerAsha();
+    const wrongPassword = await request(app)
+      .post('/api/auth/login')
+      .send({ ...credentials, password: 'not-the-password' });
+
+    const unknownEmail = await request(app)
+      .post('/api/auth/login')
+      .send({ email: 'nobody@example.com', password: 'correct-horse' });
+
+    expect(unknownEmail.status).toBe(401);
+    expect(unknownEmail.body).toEqual(wrongPassword.body);
+  });
 });
