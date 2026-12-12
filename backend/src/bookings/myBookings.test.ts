@@ -78,6 +78,39 @@ describe('GET /api/bookings/me: order', () => {
   });
 });
 
+describe('GET /api/bookings/me: pagination', () => {
+  async function fiveBookings() {
+    const event = await createEventRow(prisma);
+    const ids: string[] = [];
+    // Oldest first, so ids[4] is the newest and the list order is ids[4], ids[3], ... ids[0].
+    for (let day = 1; day <= 5; day += 1) {
+      const row = await createBookingRow(prisma, me.id, event.id, {
+        createdAt: new Date(`2029-12-0${day}T09:00:00.000Z`),
+      });
+      ids.push(row.id);
+    }
+    return ids;
+  }
+
+  it("returns the requested page, with the total of all the caller's bookings", async () => {
+    const ids = await fiveBookings();
+
+    const response = await myBookings('?page=2&limit=2');
+
+    expect(response.status).toBe(200);
+    expect(response.body.data.map((item: { id: string }) => item.id)).toEqual([ids[2], ids[1]]);
+    expect(response.body).toMatchObject({ total: 5, page: 2, limit: 2 });
+  });
+
+  it('returns an empty page, with the real total, beyond the last page', async () => {
+    await fiveBookings();
+
+    const response = await myBookings('?page=4&limit=2');
+
+    expect(response.body).toMatchObject({ data: [], total: 5, page: 4, limit: 2 });
+  });
+});
+
 describe('GET /api/bookings/me: cancelled bookings', () => {
   it('includes cancelled bookings, marked CANCELLED', async () => {
     const event = await createEventRow(prisma);
