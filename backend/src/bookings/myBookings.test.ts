@@ -26,10 +26,19 @@ afterAll(async () => {
   await prisma.$disconnect();
 });
 
-function myBookings(query = '', authorization: string | undefined = me.authorization) {
+function myBookings(query = '', authorization: string | null = me.authorization) {
   const call = request(app).get(`/api/bookings/me${query}`);
-  return authorization === undefined ? call : call.set('Authorization', authorization);
+  return authorization === null ? call : call.set('Authorization', authorization);
 }
+
+describe('GET /api/bookings/me: authentication', () => {
+  it('answers 401 without a token', async () => {
+    const response = await myBookings('', null);
+
+    expect(response.status).toBe(401);
+    expect(response.body.error.code).toBe('UNAUTHENTICATED');
+  });
+});
 
 describe('GET /api/bookings/me: whose bookings', () => {
   it("lists the caller's bookings and no one else's, in the paginated list shape", async () => {
