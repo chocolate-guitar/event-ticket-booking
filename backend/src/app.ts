@@ -28,7 +28,7 @@ export function createApp({ isDatabaseUp, apiRoutes = [], corsOrigin }: AppDepen
   app.use(helmet());
   // Before the routes, so a browser's preflight (OPTIONS) is answered without needing a token.
   if (corsOrigin !== undefined) {
-    app.use(cors({ origin: corsOrigin }));
+    app.use(cors({ origin: [corsOrigin] }));
   }
   app.use(express.json());
 
