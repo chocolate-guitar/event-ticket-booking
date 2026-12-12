@@ -55,3 +55,26 @@ describe('parsePagination limit ceiling', () => {
     expect(parsePagination({ page: '500', limit: '100' }).offset).toBe(49_900);
   });
 });
+
+describe('parsePagination only accepts plain digits', () => {
+  // Number() is lenient: it reads " 2", "1e1", "0x10" and "+2" as numbers, and even ["3"] as 3.
+  // Query strings should be digits and nothing else.
+  it.each([
+    ['page', ' 2'],
+    ['page', '2 '],
+    ['page', '1e1'],
+    ['page', '0x10'],
+    ['page', '+2'],
+    ['page', ['3']],
+    ['page', ['1', '2']],
+    ['limit', '1e1'],
+    ['limit', '+5'],
+    ['limit', ['5']],
+    ['limit', { a: '5' }],
+  ])('rejects %s=%j', (name, value) => {
+    const attempt = () => parsePagination({ [name]: value });
+
+    expect(attempt).toThrow(InvalidPaginationError);
+    expect(attempt).toThrow(new RegExp(name));
+  });
+});
