@@ -60,6 +60,7 @@ npm run dev | npm test | npm run test:coverage | npm run build
 - Conventional prefixes: `chore`, `test`, `feat`, `fix`, `refactor`, `docs`, `ci`.
 - The repo is created with `git init -b main`. The first commit is a small `chore: setup` commit (docs, CLAUDE.md, .gitignore only).
 - Small, frequent commits narrating the red/green/refactor journey. No unrelated changes in one commit.
+- **Never rewrite history:** no `git commit --amend`, no `git rebase`, no squashing. If something is wrong in an old commit, fix it in a new commit.
 - **Every AI-assisted commit ends with exactly this one trailer, placed after two blank lines (as the kata says), and nothing else attributing an AI:**
 
   ```
