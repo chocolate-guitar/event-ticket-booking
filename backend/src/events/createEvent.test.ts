@@ -112,4 +112,16 @@ describe('POST /api/events: authorisation', () => {
     expect(response.body.error.code).toBe('FORBIDDEN');
     expect(await countEvents()).toBe(0);
   });
+
+  it('checks the role before the body: a USER sending an invalid body gets 403, not 400', async () => {
+    const user = await createUserAndLogin(app, prisma, 'USER');
+
+    const response = await request(app)
+      .post('/api/events')
+      .set('Authorization', user.authorization)
+      .send({});
+
+    expect(response.status).toBe(403);
+    expect(await countEvents()).toBe(0);
+  });
 });
