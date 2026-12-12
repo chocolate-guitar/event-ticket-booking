@@ -15,6 +15,11 @@ export function createEventsRouter(eventService: EventService, tokens: TokenServ
     res.json(await eventService.list(parsePagination(req.query)));
   });
 
+  // Registered before any '/:id' route, so Express never reads "search" as an event id.
+  router.get('/search', async (req, res) => {
+    res.json(await eventService.list(parsePagination(req.query)));
+  });
+
   router.post('/', requireRole('ADMIN'), async (req, res) => {
     const event = await eventService.create(createEventSchema.parse(req.body));
     res.status(201).json(event);
