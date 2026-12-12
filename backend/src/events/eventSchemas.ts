@@ -21,17 +21,32 @@ const priceSchema = z.unknown().transform((value, ctx) => {
  * Codes are normalised here, once, before any uniqueness check, so " con-001 " and "CON-001"
  * are the same code everywhere (create, update, duplicate detection).
  */
-export const eventCodeSchema = z.string().trim().toUpperCase().min(1, 'Event code is required');
+const MAX_CODE_LENGTH = 50;
+const MAX_NAME_LENGTH = 200;
+const MAX_VENUE_LENGTH = 200;
+const MAX_CATEGORY_LENGTH = 100;
+
+export const eventCodeSchema = z
+  .string()
+  .trim()
+  .toUpperCase()
+  .min(1, 'Event code is required')
+  .max(MAX_CODE_LENGTH, `Event code must be at most ${MAX_CODE_LENGTH} characters`);
 
 /** A required text field: surrounding spaces are dropped and what remains must not be empty. */
-const requiredText = (label: string) => z.string().trim().min(1, `${label} is required`);
+const requiredText = (label: string, maxLength: number) =>
+  z
+    .string()
+    .trim()
+    .min(1, `${label} is required`)
+    .max(maxLength, `${label} must be at most ${maxLength} characters`);
 
 export const createEventSchema = z
   .object({
     code: eventCodeSchema,
-    name: requiredText('Name'),
-    venue: requiredText('Venue'),
-    category: requiredText('Category'),
+    name: requiredText('Name', MAX_NAME_LENGTH),
+    venue: requiredText('Venue', MAX_VENUE_LENGTH),
+    category: requiredText('Category', MAX_CATEGORY_LENGTH),
     startsAt: z.coerce.date(),
     price: priceSchema,
     seatsAvailable: z.number().int(),
