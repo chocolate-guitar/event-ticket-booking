@@ -1,0 +1,47 @@
+import request from 'supertest';
+import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { createTestApp } from '../../test/helpers/app.js';
+import { createUserAndLogin, type LoggedInUser } from '../../test/helpers/auth.js';
+import { FakeClock } from '../../test/helpers/clock.js';
+import { createTestPrisma, resetDatabase } from '../../test/helpers/db.js';
+import { FUTURE_START, validEventBody } from '../../test/helpers/events.js';
+
+const prisma = createTestPrisma();
+const clock = new FakeClock(new Date('2030-01-01T10:00:00.000Z'));
+const app = createTestApp(prisma, { clock });
+
+let admin: LoggedInUser;
+
+beforeEach(async () => {
+  await resetDatabase(prisma);
+  admin = await createUserAndLogin(app, prisma, 'ADMIN');
+});
+
+afterAll(async () => {
+  await prisma.$disconnect();
+});
+
+describe('POST /api/events', () => {
+  it('lets an admin create an event: 201, the public shape, and a row stored in minor units', async () => {
+    const response = await request(app)
+      .post('/api/events')
+      .set('Authorization', admin.authorization)
+      .send(validEventBody());
+
+    expect(response.status).toBe(201);
+    expect(response.body).toEqual({
+      id: expect.any(String),
+      code: 'CON-001',
+      name: 'Summer Concert',
+      venue: 'City Hall',
+      category: 'concert',
+      startsAt: FUTURE_START,
+      price: 19.99,
+      seatsAvailable: 100,
+    });
+    const row = await prisma.event.findUniqueOrThrow({ where: { id: response.body.id } });
+    expect(row.priceMinor).toBe(1999);
+    expect(row.seatsAvailable).toBe(100);
+    expect(row.startsAt.toISOString()).toBe(FUTURE_START);
+  });
+});
