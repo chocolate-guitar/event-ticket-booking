@@ -27,6 +27,20 @@ export default defineConfig({
         'src/types/**',
       ],
       reporter: ['text', 'html', 'json-summary'],
+      // CLAUDE.md rule 7. Business rules live in services, so they get the stricter bar.
+      // The glob picks up every *Service.ts file, including services added in later phases.
+      thresholds: {
+        statements: 90,
+        branches: 90,
+        functions: 90,
+        lines: 90,
+        'src/**/*Service.ts': {
+          statements: 95,
+          branches: 95,
+          functions: 95,
+          lines: 95,
+        },
+      },
     },
   },
 });
