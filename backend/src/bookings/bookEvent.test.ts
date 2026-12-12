@@ -176,3 +176,28 @@ describe('POST /api/events/:id/book: tickets must be a whole number of at least 
     await expectNothingBooked(event.id, 10);
   });
 });
+
+describe('POST /api/events/:id/book: unknown event', () => {
+  it('answers 404 EVENT_NOT_FOUND for an id that does not exist, and books nothing', async () => {
+    const bystander = await createEventRow(prisma, { code: 'BYSTANDER', seatsAvailable: 10 });
+
+    const response = await book('00000000-0000-4000-8000-000000000000', { tickets: 1 });
+
+    expect(response.status).toBe(404);
+    expect(response.body.error.code).toBe('EVENT_NOT_FOUND');
+    await expectNothingBooked(bystander.id, 10);
+  });
+
+  it.each(['not-a-uuid', '123', 'abc-def'])(
+    'answers 404 EVENT_NOT_FOUND for the malformed id "%s", not a server error, and books nothing',
+    async (id) => {
+      const bystander = await createEventRow(prisma, { code: 'BYSTANDER', seatsAvailable: 10 });
+
+      const response = await book(id, { tickets: 1 });
+
+      expect(response.status).toBe(404);
+      expect(response.body.error.code).toBe('EVENT_NOT_FOUND');
+      await expectNothingBooked(bystander.id, 10);
+    },
+  );
+});
