@@ -177,3 +177,43 @@ describe('POST /api/bookings/:id/cancel: check order (decision 9)', () => {
     await expectUntouched(booking, event);
   });
 });
+
+describe('POST /api/bookings/:id/cancel: the start boundary (decision 1c)', () => {
+  const startsAt = new Date('2030-02-01T19:00:00.000Z');
+
+  async function bookingAt(clockTime: Date) {
+    const event = await createEventRow(prisma, { seatsAvailable: 8, startsAt });
+    const booking = await createBookingRow(prisma, owner.id, event.id, { tickets: 2 });
+    clock.set(clockTime);
+    return { event, booking };
+  }
+
+  it('cancels one millisecond before the event starts', async () => {
+    const { event, booking } = await bookingAt(new Date(startsAt.getTime() - 1));
+
+    const response = await cancel(booking.id, owner.authorization);
+
+    expect(response.status).toBe(200);
+    const after = await prisma.event.findUniqueOrThrow({ where: { id: event.id } });
+    expect(after.seatsAvailable).toBe(10);
+  });
+
+  it('refuses at the exact instant the event starts', async () => {
+    const { event, booking } = await bookingAt(startsAt);
+
+    const response = await cancel(booking.id, owner.authorization);
+
+    expect(response.status).toBe(422);
+    expect(response.body.error.code).toBe('CANCELLATION_CLOSED');
+    await expectUntouched(booking, event);
+  });
+
+  it('refuses one millisecond after the event starts', async () => {
+    const { event, booking } = await bookingAt(new Date(startsAt.getTime() + 1));
+
+    const response = await cancel(booking.id, owner.authorization);
+
+    expect(response.status).toBe(422);
+    await expectUntouched(booking, event);
+  });
+});
