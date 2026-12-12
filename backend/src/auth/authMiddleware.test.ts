@@ -140,4 +140,21 @@ describe('requireRole', () => {
       error: { code: 'FORBIDDEN', message: 'You do not have permission to perform this action' },
     });
   });
+
+  it('lets an authenticated ADMIN through to the admin route', async () => {
+    const token = await tokens.issue({ id: 'admin-1', role: 'ADMIN' });
+
+    const response = await request(buildAdminApp())
+      .get('/admin')
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ secret: 'admin-only' });
+  });
+
+  it('answers 401 (not 403) when there is no token at all, because authenticate runs first', async () => {
+    const response = await request(buildAdminApp()).get('/admin');
+
+    expect(response.status).toBe(401);
+  });
 });
