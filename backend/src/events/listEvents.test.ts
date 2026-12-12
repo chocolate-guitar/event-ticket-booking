@@ -60,3 +60,39 @@ describe('GET /api/events', () => {
     });
   });
 });
+
+describe('GET /api/events: authentication and roles', () => {
+  it('answers 401 when there is no token (reads need a token too, decision 1b)', async () => {
+    await createEventRow(prisma);
+
+    const response = await request(app).get('/api/events');
+
+    expect(response.status).toBe(401);
+    expect(response.body.error.code).toBe('UNAUTHENTICATED');
+    expect(response.body.data).toBeUndefined();
+  });
+
+  it('answers 401 for an invalid token', async () => {
+    const response = await listEvents('', 'Bearer not.a.token');
+
+    expect(response.status).toBe(401);
+  });
+
+  it('answers 401 for an expired token, judged by the injected clock', async () => {
+    clock.advance(60 * 60 * 1000 + 1000);
+
+    const response = await listEvents();
+
+    expect(response.status).toBe(401);
+  });
+
+  it('also lists events for an ADMIN', async () => {
+    const admin = await createUserAndLogin(app, prisma, 'ADMIN');
+    await createEventRow(prisma);
+
+    const response = await listEvents('', admin.authorization);
+
+    expect(response.status).toBe(200);
+    expect(response.body.total).toBe(1);
+  });
+});
