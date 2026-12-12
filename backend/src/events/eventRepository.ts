@@ -10,6 +10,12 @@ export type EventChanges = Partial<
   Pick<Event, 'code' | 'name' | 'venue' | 'category' | 'startsAt' | 'priceMinor'>
 >;
 
+/** What a search may narrow the upcoming events by. Every filter that is given must match (AND). */
+export interface EventFilters {
+  /** Part of the name, ignoring case. */
+  name?: string;
+}
+
 /** All event persistence goes through this interface so services can be tested with fakes. */
 export interface EventRepository {
   create(newEvent: NewEvent): Promise<Event>;
@@ -28,6 +34,14 @@ export interface EventRepository {
     instant: Date,
     pagination: Pagination,
   ): Promise<{ events: Event[]; total: number }>;
+  /**
+   * Like listStartingAfter, narrowed by the filters. Same order, and total counts every match.
+   */
+  search(
+    instant: Date,
+    filters: EventFilters,
+    pagination: Pagination,
+  ): Promise<{ events: Event[]; total: number }>;
 }
 
 export class PrismaEventRepository implements EventRepository {
@@ -43,6 +57,28 @@ export class PrismaEventRepository implements EventRepository {
       this.prisma.event.findMany({
         where,
         // Code is unique, so (startsAt, code) is a total order and pages are stable.
+        orderBy: [{ startsAt: 'asc' }, { code: 'asc' }],
+        skip: offset,
+        take: limit,
+      }),
+      this.prisma.event.count({ where }),
+    ]);
+    return { events, total };
+  }
+
+  async search(
+    instant: Date,
+    { name }: EventFilters,
+    { limit, offset }: Pagination,
+  ): Promise<{ events: Event[]; total: number }> {
+    const where = {
+      startsAt: { gt: instant },
+      ...(name === undefined ? {} : { name: { contains: name, mode: 'insensitive' as const } }),
+    };
+    // One transaction, so the page and the total describe the same moment.
+    const [events, total] = await this.prisma.$transaction([
+      this.prisma.event.findMany({
+        where,
         orderBy: [{ startsAt: 'asc' }, { code: 'asc' }],
         skip: offset,
         take: limit,

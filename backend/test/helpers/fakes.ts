@@ -1,7 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import type { Event } from '../../src/events/event.js';
 import { EventCodeAlreadyExistsError, EventHasBookingsError } from '../../src/events/errors.js';
-import type { EventChanges, EventRepository, NewEvent } from '../../src/events/eventRepository.js';
+import type {
+  EventChanges,
+  EventFilters,
+  EventRepository,
+  NewEvent,
+} from '../../src/events/eventRepository.js';
 import type { Pagination } from '../../src/shared/pagination.js';
 
 /**
@@ -50,6 +55,20 @@ export class InMemoryEventRepository implements EventRepository {
       .filter((event) => event.startsAt > instant)
       .sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime() || a.code.localeCompare(b.code));
     return { events: upcoming.slice(offset, offset + limit), total: upcoming.length };
+  }
+
+  async search(
+    instant: Date,
+    { name }: EventFilters,
+    { limit, offset }: Pagination,
+  ): Promise<{ events: Event[]; total: number }> {
+    const matches = this.all()
+      .filter((event) => event.startsAt > instant)
+      .filter(
+        (event) => name === undefined || event.name.toLowerCase().includes(name.toLowerCase()),
+      )
+      .sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime() || a.code.localeCompare(b.code));
+    return { events: matches.slice(offset, offset + limit), total: matches.length };
   }
 
   async update(id: string, changes: EventChanges): Promise<Event | null> {

@@ -106,6 +106,16 @@ export type UpdateEventInput = z.infer<typeof updateEventSchema>;
 export type CreateEventInput = z.infer<typeof createEventSchema>;
 
 /**
+ * The filters of GET /api/events/search, read from the query string. Page and limit are read
+ * separately by parsePagination; any other query parameter is stripped (decision 1a).
+ */
+export const searchEventsSchema = z.object({
+  name: z.string().trim().optional(),
+});
+
+export type SearchEventsInput = z.infer<typeof searchEventsSchema>;
+
+/**
  * Reads the :id path parameter. An id that is not a UUID cannot belong to any event (and would make
  * the database fail with a type error), so it is reported as "not found" like any unknown id.
  */

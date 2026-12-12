@@ -3,7 +3,7 @@ import type { Pagination } from '../shared/pagination.js';
 import { EventHasBookingsError, EventInThePastError, EventNotFoundError } from './errors.js';
 import { toPublicEvent, type PublicEvent } from './event.js';
 import type { EventRepository } from './eventRepository.js';
-import type { CreateEventInput, UpdateEventInput } from './eventSchemas.js';
+import type { CreateEventInput, SearchEventsInput, UpdateEventInput } from './eventSchemas.js';
 
 /** One page of events plus the paging details clients need to build a pager. */
 export interface EventPage {
@@ -40,6 +40,24 @@ export class EventService {
    */
   async list({ page, limit, offset }: Pagination): Promise<EventPage> {
     const { events, total } = await this.events.listStartingAfter(this.clock.now(), {
+      page,
+      limit,
+      offset,
+    });
+    return { data: events.map(toPublicEvent), total, page, limit };
+  }
+
+  /**
+   * Searches the upcoming events (the same rule as the list: startsAt > now).
+   * @param filters the validated filters; every one that is given must match
+   * @param pagination the validated page, limit and offset
+   * @returns the requested page of matches, soonest first, with the total number of matches
+   */
+  async search(
+    filters: SearchEventsInput,
+    { page, limit, offset }: Pagination,
+  ): Promise<EventPage> {
+    const { events, total } = await this.events.search(this.clock.now(), filters, {
       page,
       limit,
       offset,
