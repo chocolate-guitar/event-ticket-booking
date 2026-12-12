@@ -243,3 +243,63 @@ describe('GET /api/events/search: routing', () => {
     expect(del.body.error.code).toBe('EVENT_NOT_FOUND');
   });
 });
+
+describe('GET /api/events/search: name filter', () => {
+  beforeEach(async () => {
+    await createEventRow(prisma, {
+      code: 'N-1',
+      name: 'Summer Jazz Festival',
+      startsAt: at(1_000),
+    });
+    await createEventRow(prisma, { code: 'N-2', name: 'Winter Gala', startsAt: at(2_000) });
+    await createEventRow(prisma, { code: 'N-3', name: 'JAZZ brunch', startsAt: at(3_000) });
+  });
+
+  it('matches part of the name, ignoring case', async () => {
+    const response = await searchEvents({ name: 'jazz' });
+
+    expect(response.status).toBe(200);
+    expect(codes(response.body)).toEqual(['N-1', 'N-3']);
+    expect(response.body.total).toBe(2);
+  });
+
+  it('matches whatever the case of the search text', async () => {
+    const response = await searchEvents({ name: 'wInTeR gAlA' });
+
+    expect(codes(response.body)).toEqual(['N-2']);
+  });
+
+  it('matches in the middle of a name, not only at the start', async () => {
+    const response = await searchEvents({ name: 'fest' });
+
+    expect(codes(response.body)).toEqual(['N-1']);
+  });
+
+  it('ignores spaces around the search text', async () => {
+    const response = await searchEvents({ name: '  gala  ' });
+
+    expect(codes(response.body)).toEqual(['N-2']);
+  });
+
+  it('returns an empty page with total 0 when nothing matches', async () => {
+    const response = await searchEvents({ name: 'opera' });
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ data: [], total: 0, page: 1, limit: 10 });
+  });
+
+  it('counts only the matches in total, and pages through them', async () => {
+    const response = await searchEvents({ name: 'jazz', page: '2', limit: '1' });
+
+    expect(codes(response.body)).toEqual(['N-3']);
+    expect(response.body).toMatchObject({ total: 2, page: 2, limit: 1 });
+  });
+
+  it('does not match the venue or category text, only the name', async () => {
+    await createEventRow(prisma, { code: 'N-4', name: 'Quiet night', venue: 'Opera House' });
+
+    const response = await searchEvents({ name: 'opera' });
+
+    expect(response.body.total).toBe(0);
+  });
+});
