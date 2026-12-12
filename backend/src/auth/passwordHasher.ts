@@ -7,8 +7,8 @@ export interface PasswordHasher {
 }
 
 export class BcryptPasswordHasher implements PasswordHasher {
-  /** 10 rounds is the widely used default: slow enough to resist guessing, fast enough for tests. */
-  constructor(private readonly rounds = 10) {}
+  /** The cost comes from the config module, so there is no hidden default to fall back on. */
+  constructor(private readonly rounds: number) {}
 
   hash(plain: string): Promise<string> {
     return bcrypt.hash(plain, this.rounds);

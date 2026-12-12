@@ -10,7 +10,7 @@ function runSeed(extraEnv: Record<string, string>) {
   return spawnSync('npx', ['tsx', 'src/seed.ts'], {
     cwd: process.cwd(),
     encoding: 'utf8',
-    env: { PATH: process.env.PATH, DATABASE_URL: TEST_DATABASE_URL, ...extraEnv },
+    env: { PATH: process.env.PATH, NODE_ENV: 'test', DATABASE_URL: TEST_DATABASE_URL, ...extraEnv },
   });
 }
 

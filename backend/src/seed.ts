@@ -3,7 +3,7 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { emailSchema } from './auth/authSchemas.js';
 import { BcryptPasswordHasher } from './auth/passwordHasher.js';
 import { PrismaUserRepository } from './auth/userRepository.js';
-import { ConfigError, loadDatabaseUrl } from './config.js';
+import { ConfigError, loadBcryptRounds, loadDatabaseUrl } from './config.js';
 import { PrismaClient } from './generated/prisma/client.js';
 import { seedAdmin } from './seed/seedAdmin.js';
 
@@ -16,7 +16,7 @@ async function main(): Promise<void> {
     const result = await seedAdmin(
       process.env,
       new PrismaUserRepository(prisma),
-      new BcryptPasswordHasher(),
+      new BcryptPasswordHasher(loadBcryptRounds()),
     );
     const email = emailSchema.parse(process.env.ADMIN_EMAIL);
     console.log(

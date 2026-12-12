@@ -27,6 +27,11 @@ export function loadDatabaseUrl(env: NodeJS.ProcessEnv = process.env): string {
   return env.DATABASE_URL ?? 'postgresql://postgres:postgres@localhost:5433/event_booking';
 }
 
+/** The one place the bcrypt cost is decided: cheap under NODE_ENV=test, strong everywhere else. */
+export function loadBcryptRounds(env: NodeJS.ProcessEnv = process.env): number {
+  return env.NODE_ENV === 'test' ? TEST_BCRYPT_ROUNDS : DEFAULT_BCRYPT_ROUNDS;
+}
+
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   if (!env.JWT_SECRET) {
     throw new ConfigError('JWT_SECRET is required. Generate one with: openssl rand -hex 32');
@@ -40,7 +45,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     port: Number(env.PORT ?? 3000),
     jwtSecret: env.JWT_SECRET,
     jwtExpiresInSeconds: 60 * 60,
-    bcryptRounds: env.NODE_ENV === 'test' ? TEST_BCRYPT_ROUNDS : DEFAULT_BCRYPT_ROUNDS,
+    bcryptRounds: loadBcryptRounds(env),
     databaseUrl: loadDatabaseUrl(env),
   };
 }

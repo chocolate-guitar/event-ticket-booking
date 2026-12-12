@@ -1,5 +1,6 @@
 import bcrypt from 'bcryptjs';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { loadBcryptRounds } from '../config.js';
 import { BcryptPasswordHasher } from '../auth/passwordHasher.js';
 import { PrismaUserRepository } from '../auth/userRepository.js';
 import { createTestPrisma, resetDatabase } from '../../test/helpers/db.js';
@@ -7,7 +8,7 @@ import { seedAdmin } from './seedAdmin.js';
 
 const prisma = createTestPrisma();
 const users = new PrismaUserRepository(prisma);
-const hasher = new BcryptPasswordHasher();
+const hasher = new BcryptPasswordHasher(loadBcryptRounds());
 
 const env = { ADMIN_EMAIL: 'admin@example.com', ADMIN_PASSWORD: 'admin-pass-123' };
 
