@@ -250,3 +250,21 @@ describe('PUT /api/events/:id: field validation', () => {
     expect((await updateEvent(event.id, { price: 1_000_000 })).body.price).toBe(1_000_000);
   });
 });
+
+describe('PUT /api/events/:id: empty body', () => {
+  it.each([
+    ['an empty object', {}],
+    ['only unknown fields', { colour: 'red' }],
+  ])('answers 400 asking for at least one field when the body is %s', async (_label, body) => {
+    const event = await createEventRow(prisma, { name: 'Untouched' });
+
+    const response = await updateEvent(event.id, body);
+
+    expect(response.status).toBe(400);
+    expect(response.body.error.code).toBe('VALIDATION_ERROR');
+    expect(response.body.error.message).toMatch(/at least one/i);
+    expect((await prisma.event.findUniqueOrThrow({ where: { id: event.id } })).name).toBe(
+      'Untouched',
+    );
+  });
+});
