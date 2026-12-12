@@ -238,3 +238,50 @@ describe('POST /api/events: maximum lengths', () => {
     expect(response.status).toBe(201);
   });
 });
+
+describe('POST /api/events: price', () => {
+  it.each([
+    ['more than 2 decimal places', 19.999],
+    ['negative', -1],
+    ['the string "19.99"', '19.99'],
+    ['null', null],
+    ['missing', undefined],
+    ['above the maximum of 1,000,000.00', 1_000_000.01],
+    ['in exponent notation (1e21)', 1e21],
+  ])(
+    'answers 400 with a message that states the rule when the price is %s',
+    async (_label, price) => {
+      const response = await request(app)
+        .post('/api/events')
+        .set('Authorization', admin.authorization)
+        .send(validEventBody({ price }));
+
+      expect(response.status).toBe(400);
+      expect(response.body.error.code).toBe('VALIDATION_ERROR');
+      expect(response.body.error.message).toMatch(/^price: .*at most 2 decimal places/);
+      expect(await countEvents()).toBe(0);
+    },
+  );
+
+  it('accepts a price of 0 (a free event) and stores 0 minor units', async () => {
+    const response = await request(app)
+      .post('/api/events')
+      .set('Authorization', admin.authorization)
+      .send(validEventBody({ price: 0 }));
+
+    expect(response.status).toBe(201);
+    expect(response.body.price).toBe(0);
+    const row = await prisma.event.findUniqueOrThrow({ where: { id: response.body.id } });
+    expect(row.priceMinor).toBe(0);
+  });
+
+  it('accepts exactly the maximum price of 1,000,000.00', async () => {
+    const response = await request(app)
+      .post('/api/events')
+      .set('Authorization', admin.authorization)
+      .send(validEventBody({ price: 1_000_000 }));
+
+    expect(response.status).toBe(201);
+    expect(response.body.price).toBe(1_000_000);
+  });
+});
