@@ -98,3 +98,18 @@ describe('POST /api/events: authentication', () => {
     }
   });
 });
+
+describe('POST /api/events: authorisation', () => {
+  it('answers 403 for a logged-in USER, and stores nothing', async () => {
+    const user = await createUserAndLogin(app, prisma, 'USER');
+
+    const response = await request(app)
+      .post('/api/events')
+      .set('Authorization', user.authorization)
+      .send(validEventBody());
+
+    expect(response.status).toBe(403);
+    expect(response.body.error.code).toBe('FORBIDDEN');
+    expect(await countEvents()).toBe(0);
+  });
+});
