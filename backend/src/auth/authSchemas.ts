@@ -11,7 +11,7 @@ const MIN_PASSWORD_LENGTH = 8;
 const MAX_PASSWORD_BYTES = 72;
 
 export const registerSchema = z.object({
-  name: z.string(),
+  name: z.string().trim().min(1, 'Name is required'),
   email: emailSchema,
   password: z
     .string()
