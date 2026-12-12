@@ -179,3 +179,67 @@ describe('GET /api/events/search: pagination', () => {
     expect(response.body.limit).toBe(100);
   });
 });
+
+describe('GET /api/events/search: authentication (decision 1b)', () => {
+  it('answers 401 when there is no token, and returns no events', async () => {
+    await createEventRow(prisma);
+
+    const response = await request(app).get('/api/events/search');
+
+    expect(response.status).toBe(401);
+    expect(response.body.error.code).toBe('UNAUTHENTICATED');
+    expect(response.body.data).toBeUndefined();
+  });
+
+  it('answers 401 for an invalid token', async () => {
+    const response = await searchEvents({}, 'Bearer not.a.token');
+
+    expect(response.status).toBe(401);
+  });
+
+  it('answers 401 for an expired token, judged by the injected clock', async () => {
+    clock.advance(60 * 60 * 1000 + 1000);
+
+    const response = await searchEvents();
+
+    expect(response.status).toBe(401);
+  });
+
+  it('also works for an ADMIN, since searching is a read', async () => {
+    const admin = await createUserAndLogin(app, prisma, 'ADMIN');
+    await createEventRow(prisma);
+
+    const response = await searchEvents({}, admin.authorization);
+
+    expect(response.status).toBe(200);
+    expect(response.body.total).toBe(1);
+  });
+});
+
+describe('GET /api/events/search: routing', () => {
+  it('is answered by the search route, not read as an event id by /:id', async () => {
+    const response = await searchEvents();
+
+    expect(response.status).toBe(200);
+    // Were "search" taken as an id, this would be the 404 EVENT_NOT_FOUND of an unknown event.
+    expect(response.body.error).toBeUndefined();
+    expect(response.body).toHaveProperty('data');
+  });
+
+  it('leaves PUT and DELETE on /search to the /:id routes, where "search" is not an event id', async () => {
+    const admin = await createUserAndLogin(app, prisma, 'ADMIN');
+
+    const put = await request(app)
+      .put('/api/events/search')
+      .set('Authorization', admin.authorization)
+      .send({ name: 'x' });
+    const del = await request(app)
+      .delete('/api/events/search')
+      .set('Authorization', admin.authorization);
+
+    expect(put.status).toBe(404);
+    expect(put.body.error.code).toBe('EVENT_NOT_FOUND');
+    expect(del.status).toBe(404);
+    expect(del.body.error.code).toBe('EVENT_NOT_FOUND');
+  });
+});
