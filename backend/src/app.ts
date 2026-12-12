@@ -1,13 +1,20 @@
-import express, { type Express } from 'express';
+import express, { type Express, type Router } from 'express';
 import type { DatabaseProbe } from './db/databaseProbe.js';
 
 /** Everything the HTTP layer needs from the outside world, injected so it can be faked in tests. */
 export interface AppDependencies {
   isDatabaseUp: DatabaseProbe;
+  /** Feature routers, each mounted under /api<path>. */
+  apiRoutes?: ApiRoute[];
+}
+
+export interface ApiRoute {
+  path: string;
+  router: Router;
 }
 
 /** Builds the Express app. It is a factory (not a singleton) so each test gets its own instance. */
-export function createApp({ isDatabaseUp }: AppDependencies): Express {
+export function createApp({ isDatabaseUp, apiRoutes = [] }: AppDependencies): Express {
   const app = express();
   app.use(express.json());
 
@@ -17,6 +24,10 @@ export function createApp({ isDatabaseUp }: AppDependencies): Express {
       .status(databaseUp ? 200 : 503)
       .json({ status: databaseUp ? 'ok' : 'degraded', database: databaseUp ? 'up' : 'down' });
   });
+
+  for (const { path, router } of apiRoutes) {
+    app.use(`/api${path}`, router);
+  }
 
   app.use((_req, res) => {
     res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Route not found' } });
