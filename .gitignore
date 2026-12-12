@@ -20,3 +20,6 @@ coverage/
 # logs
 *.log
 npm-debug.log*
+
+# generated Prisma client
+**/src/generated/

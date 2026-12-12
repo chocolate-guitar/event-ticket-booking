@@ -1,0 +1,11 @@
+// Prisma schema. Models arrive with the features that need them (see CLAUDE.md phases).
+// The connection URL lives in prisma.config.ts.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
