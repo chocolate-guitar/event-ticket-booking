@@ -8,6 +8,7 @@ export class InvalidMoneyError extends AppError {
 }
 
 const MINOR_UNITS_PER_MAJOR = 100;
+const MAX_DECIMAL_PLACES = 2;
 
 /**
  * Converts a decimal price to integer minor units (cents) without ever multiplying a float by 100.
@@ -16,6 +17,9 @@ const MINOR_UNITS_PER_MAJOR = 100;
  */
 export function toMinorUnits(price: unknown): number {
   const [whole = '0', fraction = ''] = String(price).split('.');
+  if (fraction.length > MAX_DECIMAL_PLACES) {
+    throw new InvalidMoneyError();
+  }
   return Number(whole) * MINOR_UNITS_PER_MAJOR + Number(fraction.padEnd(2, '0'));
 }
 
