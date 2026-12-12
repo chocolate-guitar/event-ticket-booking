@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { authenticate } from '../auth/authMiddleware.js';
+import { authenticate, requireRole } from '../auth/authMiddleware.js';
 import type { TokenService } from '../auth/tokenService.js';
 import { createEventSchema } from './eventSchemas.js';
 import type { EventService } from './eventService.js';
@@ -10,7 +10,7 @@ export function createEventsRouter(eventService: EventService, tokens: TokenServ
   // Every event endpoint needs a valid token, reads included (design decision 1b).
   router.use(authenticate(tokens));
 
-  router.post('/', async (req, res) => {
+  router.post('/', requireRole('ADMIN'), async (req, res) => {
     const event = await eventService.create(createEventSchema.parse(req.body));
     res.status(201).json(event);
   });
