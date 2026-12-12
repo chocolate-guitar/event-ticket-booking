@@ -36,11 +36,11 @@ export class EventService {
   }
 
   /**
-   * Lists events. Only the first, unfiltered, unpaged version exists so far.
-   * @returns every event in the paged response shape
+   * Lists the upcoming events: those that start strictly after now (decision 1c).
+   * @returns the upcoming events in the paged response shape
    */
   async list(): Promise<EventPage> {
-    const events = await this.events.list();
+    const events = await this.events.listStartingAfter(this.clock.now());
     return { data: events.map(toPublicEvent), total: events.length, page: 1, limit: 10 };
   }
 }
