@@ -104,7 +104,15 @@ export const updateEventSchema = z
   });
 
 /** The body of POST /api/events/:id/add-seats. */
-export const addSeatsSchema = z.object({ seats: z.number() });
+export const addSeatsSchema = z.object({
+  seats: z
+    .number()
+    .int('Seats to add must be a whole number')
+    .min(1, 'Seats to add must be at least 1')
+    // No single add can be valid above the ceiling, whatever the event has now. This also keeps
+    // absurd numbers away from the database's 32-bit seat column.
+    .max(MAX_SEATS, `Seats to add must be at most ${MAX_SEATS.toLocaleString('en-US')}`),
+});
 
 export type UpdateEventInput = z.infer<typeof updateEventSchema>;
 

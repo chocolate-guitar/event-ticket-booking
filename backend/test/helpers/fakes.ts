@@ -7,6 +7,7 @@ import {
   EventCodeAlreadyExistsError,
   EventHasBookingsError,
   EventNotFoundError,
+  SeatsLimitExceededError,
 } from '../../src/events/errors.js';
 import type {
   EventChanges,
@@ -14,6 +15,7 @@ import type {
   EventRepository,
   NewEvent,
 } from '../../src/events/eventRepository.js';
+import { MAX_SEATS } from '../../src/events/eventSchemas.js';
 import type { Pagination } from '../../src/shared/pagination.js';
 
 /**
@@ -99,6 +101,7 @@ export class InMemoryEventRepository implements EventRepository {
   async addSeats(id: string, seats: number): Promise<Event | null> {
     const current = this.events.get(id);
     if (!current) return null;
+    if (current.seatsAvailable + seats > MAX_SEATS) throw new SeatsLimitExceededError(MAX_SEATS);
     const updated = { ...current, seatsAvailable: current.seatsAvailable + seats };
     this.events.set(id, updated);
     return updated;

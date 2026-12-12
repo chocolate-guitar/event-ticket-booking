@@ -27,3 +27,14 @@ export class EventHasBookingsError extends AppError {
     super(409, 'EVENT_HAS_BOOKINGS', 'This event has bookings and cannot be deleted');
   }
 }
+
+/** 400: an add that would take an event above the most seats it may have (decision 20). */
+export class SeatsLimitExceededError extends AppError {
+  constructor(limit: number) {
+    super(
+      400,
+      'SEATS_LIMIT_EXCEEDED',
+      `An event can have at most ${limit.toLocaleString('en-US')} seats, so that many cannot be added`,
+    );
+  }
+}

@@ -2,7 +2,12 @@ import { Prisma, type PrismaClient } from '../generated/prisma/client.js';
 import { escapeLikePattern } from '../shared/likePattern.js';
 import type { Pagination } from '../shared/pagination.js';
 import type { Event } from './event.js';
-import { EventCodeAlreadyExistsError, EventHasBookingsError } from './errors.js';
+import {
+  EventCodeAlreadyExistsError,
+  EventHasBookingsError,
+  SeatsLimitExceededError,
+} from './errors.js';
+import { MAX_SEATS } from './eventSchemas.js';
 
 export type NewEvent = Omit<Event, 'id'>;
 
@@ -37,7 +42,10 @@ export interface EventRepository {
   hasBookings(eventId: string): Promise<boolean>;
   /** Removes the event with this id. Returns false when there was no such event. */
   delete(id: string): Promise<boolean>;
-  /** Adds seats to the event with this id in one atomic step. Returns it, or null if there is none. */
+  /**
+   * Adds seats to the event with this id in one atomic step. Returns it, or null if there is none.
+   * @throws SeatsLimitExceededError when the add would take the event above the seat ceiling
+   */
   addSeats(id: string, seats: number): Promise<Event | null>;
   /** Applies the changes to the event with this id and returns it, or null if there is none. */
   update(id: string, changes: EventChanges): Promise<Event | null>;
@@ -140,15 +148,20 @@ export class PrismaEventRepository implements EventRepository {
 
   async addSeats(id: string, seats: number): Promise<Event | null> {
     try {
-      // An increment is computed by the database on the row it locks, so simultaneous adds and
-      // bookings never overwrite each other's change.
+      // One conditional UPDATE: the ceiling check and the increment are a single atomic step, and
+      // the database adds to the row it locks, so simultaneous adds and bookings never overwrite
+      // each other's change.
       return await this.prisma.event.update({
-        where: { id },
+        where: { id, seatsAvailable: { lte: MAX_SEATS - seats } },
         data: { seatsAvailable: { increment: seats } },
       });
     } catch (error) {
+      // P2025: no row matched. Either the event is gone or the ceiling would be crossed.
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') {
-        return null;
+        if ((await this.prisma.event.count({ where: { id } })) === 0) {
+          return null;
+        }
+        throw new SeatsLimitExceededError(MAX_SEATS);
       }
       throw error;
     }

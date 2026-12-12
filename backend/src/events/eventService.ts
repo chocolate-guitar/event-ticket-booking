@@ -93,9 +93,15 @@ export class EventService {
    * @param id the event to add seats to
    * @param seats how many seats to add
    * @returns the event with its new seat count
+   * @throws EventNotFoundError when no event has this id
+   * @throws SeatsLimitExceededError when the add would take the event above 1,000,000 seats
    */
   async addSeats(id: string, seats: number): Promise<PublicEvent> {
-    return toPublicEvent((await this.events.addSeats(id, seats))!);
+    const updated = await this.events.addSeats(id, seats);
+    if (!updated) {
+      throw new EventNotFoundError();
+    }
+    return toPublicEvent(updated);
   }
 
   /**
