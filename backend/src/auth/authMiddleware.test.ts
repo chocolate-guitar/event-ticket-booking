@@ -13,8 +13,8 @@ const tokens = new TokenService(TEST_JWT_SECRET, 3600, clock);
 /** A tiny app with one protected route, so the middleware is tested on its own. */
 function buildApp(): Express {
   const app = express();
-  app.get('/protected', authenticate(tokens), (_req, res) => {
-    res.json({ ok: true });
+  app.get('/protected', authenticate(tokens), (req, res) => {
+    res.json({ user: req.user });
   });
   app.use(errorHandler);
   return app;
@@ -28,5 +28,16 @@ describe('authenticate', () => {
     expect(response.body).toEqual({
       error: { code: 'UNAUTHENTICATED', message: 'Authentication required' },
     });
+  });
+
+  it('lets a request with a valid token through and exposes the user to the handler', async () => {
+    const token = await tokens.issue({ id: 'user-123', role: 'USER' });
+
+    const response = await request(buildApp())
+      .get('/protected')
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(response.status).toBe(200);
+    expect(response.body.user).toEqual({ id: 'user-123', role: 'USER' });
   });
 });

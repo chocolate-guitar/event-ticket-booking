@@ -8,3 +8,8 @@ export function authenticate(_tokens: TokenService): RequestHandler {
     throw new UnauthenticatedError();
   };
 }
+
+export interface AuthenticatedUser {
+  id: string;
+  role: 'USER' | 'ADMIN';
+}
