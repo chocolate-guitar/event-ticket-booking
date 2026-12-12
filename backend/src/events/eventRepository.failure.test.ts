@@ -40,4 +40,8 @@ describe('PrismaEventRepository passes unexpected failures through', () => {
   it('delete rethrows an error that is neither "not found" nor a booking conflict', async () => {
     await expect(repository.delete('any-id')).rejects.toBe(outage);
   });
+
+  it('addSeats rethrows an error that is neither "not found" nor the seat ceiling', async () => {
+    await expect(repository.addSeats('any-id', 1)).rejects.toBe(outage);
+  });
 });
