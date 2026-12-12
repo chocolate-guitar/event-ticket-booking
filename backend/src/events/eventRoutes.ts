@@ -1,10 +1,14 @@
 import { Router } from 'express';
+import { authenticate } from '../auth/authMiddleware.js';
+import type { TokenService } from '../auth/tokenService.js';
 import { createEventSchema } from './eventSchemas.js';
 import type { EventService } from './eventService.js';
 
 /** HTTP only: parse the request, call the service, shape the response. Rules live in the service. */
-export function createEventsRouter(eventService: EventService): Router {
+export function createEventsRouter(eventService: EventService, tokens: TokenService): Router {
   const router = Router();
+  // Every event endpoint needs a valid token, reads included (design decision 1b).
+  router.use(authenticate(tokens));
 
   router.post('/', async (req, res) => {
     const event = await eventService.create(createEventSchema.parse(req.body));

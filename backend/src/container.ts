@@ -31,6 +31,6 @@ export function buildApiRoutes({ prisma, config, clock }: ContainerOptions): Api
   const eventService = new EventService(new PrismaEventRepository(prisma));
   return [
     { path: '/auth', router: createAuthRouter(authService) },
-    { path: '/events', router: createEventsRouter(eventService) },
+    { path: '/events', router: createEventsRouter(eventService, tokens) },
   ];
 }
