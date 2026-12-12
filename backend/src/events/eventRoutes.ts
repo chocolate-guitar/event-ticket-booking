@@ -1,6 +1,8 @@
 import { Router } from 'express';
 import { authenticate, requireRole } from '../auth/authMiddleware.js';
 import type { TokenService } from '../auth/tokenService.js';
+import { bookEventSchema } from '../bookings/bookingSchemas.js';
+import type { BookingService } from '../bookings/bookingService.js';
 import { parsePagination } from '../shared/pagination.js';
 import {
   createEventSchema,
@@ -11,7 +13,11 @@ import {
 import type { EventService } from './eventService.js';
 
 /** HTTP only: parse the request, call the service, shape the response. Rules live in the service. */
-export function createEventsRouter(eventService: EventService, tokens: TokenService): Router {
+export function createEventsRouter(
+  eventService: EventService,
+  bookingService: BookingService,
+  tokens: TokenService,
+): Router {
   const router = Router();
   // Every event endpoint needs a valid token, reads included (design decision 1b).
   router.use(authenticate(tokens));
@@ -36,6 +42,12 @@ export function createEventsRouter(eventService: EventService, tokens: TokenServ
     res.json(
       await eventService.update(parseEventId(req.params.id), updateEventSchema.parse(req.body)),
     );
+  });
+
+  router.post('/:id/book', async (req, res) => {
+    const { tickets } = bookEventSchema.parse(req.body);
+    const booking = await bookingService.book(req.user!.id, parseEventId(req.params.id), tickets);
+    res.status(201).json(booking);
   });
 
   router.delete('/:id', requireRole('ADMIN'), async (req, res) => {
