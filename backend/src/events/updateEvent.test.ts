@@ -174,3 +174,37 @@ describe('PUT /api/events/:id: changing the code', () => {
     });
   });
 });
+
+describe('PUT /api/events/:id: seats cannot be edited here', () => {
+  // Design decision 3: seats move only through bookings, cancellations and add-seats. This is the one
+  // place unknown fields are rejected instead of ignored, because ignoring would hide a mistake.
+  it.each([
+    ['seats', { seats: 500 }],
+    ['seatsAvailable', { seatsAvailable: 500 }],
+    ['seatsAvailable alongside valid changes', { name: 'Should not apply', seatsAvailable: 500 }],
+    ['both fields', { seats: 1, seatsAvailable: 1 }],
+    ['seatsAvailable set to the current value', { seatsAvailable: 25 }],
+    ['seatsAvailable set to null', { seatsAvailable: null }],
+  ])(
+    'answers 400 explaining why when the body has %s, and changes nothing',
+    async (_label, body) => {
+      const event = await createEventRow(prisma, {
+        code: 'SEATS-1',
+        name: 'Untouched',
+        seatsAvailable: 25,
+      });
+
+      const response = await updateEvent(event.id, body);
+
+      expect(response.status).toBe(400);
+      expect(response.body.error.code).toBe('VALIDATION_ERROR');
+      expect(response.body.error.message).toMatch(/booking/i);
+      expect(response.body.error.message).toMatch(/cancel/i);
+      expect(response.body.error.message).toContain('/api/events/:id/add-seats');
+      expect(await prisma.event.findUniqueOrThrow({ where: { id: event.id } })).toMatchObject({
+        name: 'Untouched',
+        seatsAvailable: 25,
+      });
+    },
+  );
+});
