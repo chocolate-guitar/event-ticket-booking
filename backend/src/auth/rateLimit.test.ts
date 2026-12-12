@@ -35,4 +35,40 @@ describe('rate limit on /api/auth', () => {
     expect(blocked.body.error.code).toBe('RATE_LIMITED');
     expect(Number(blocked.headers['retry-after'])).toBeGreaterThan(0);
   });
+
+  it('counts register and login against the same budget', async () => {
+    const app = createTestApp(prisma, { authRateLimit: LIMIT });
+
+    await wrongLogin(app);
+    await wrongLogin(app);
+    const register = await request(app)
+      .post('/api/auth/register')
+      .send({ name: 'Rate Test', email: 'rate@example.com', password: 'correct-horse' });
+    const blocked = await wrongLogin(app);
+
+    expect(register.status).toBe(201);
+    expect(blocked.status).toBe(429);
+  });
+
+  it('does not limit anything outside /api/auth', async () => {
+    const app = createTestApp(prisma, { authRateLimit: LIMIT });
+    for (let attempt = 0; attempt <= LIMIT.max; attempt += 1) {
+      await wrongLogin(app);
+    }
+
+    const events = await request(app).get('/api/events');
+
+    expect(events.status).toBe(401);
+  });
+
+  it('applies no limit when none is configured, which is how every other test runs', async () => {
+    const app = createTestApp(prisma);
+
+    const statuses: number[] = [];
+    for (let attempt = 0; attempt < 8; attempt += 1) {
+      statuses.push((await wrongLogin(app)).status);
+    }
+
+    expect(new Set(statuses)).toEqual(new Set([401]));
+  });
 });
