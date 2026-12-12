@@ -7,7 +7,7 @@ import {
   EventHasBookingsError,
   SeatsLimitExceededError,
 } from './errors.js';
-import { MAX_SEATS } from './eventSchemas.js';
+import { MAX_SEATS } from './limits.js';
 
 export type NewEvent = Omit<Event, 'id'>;
 

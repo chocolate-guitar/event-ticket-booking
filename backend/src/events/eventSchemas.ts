@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { InvalidMoneyError, toMinorUnits } from '../shared/money.js';
 import { EventNotFoundError } from './errors.js';
+import { MAX_SEATS } from './limits.js';
 
 /**
  * Turns the JSON price into minor units. The conversion lives in shared/money.ts; this only adapts
@@ -24,8 +25,6 @@ const MAX_CODE_LENGTH = 50;
 const MAX_NAME_LENGTH = 200;
 const MAX_VENUE_LENGTH = 200;
 const MAX_CATEGORY_LENGTH = 100;
-/** A sanity ceiling, far below the 32-bit column limit, so a typo cannot overflow the database. */
-export const MAX_SEATS = 1_000_000;
 
 /**
  * Codes are normalised here, once, before any uniqueness check, so " con-001 " and "CON-001"

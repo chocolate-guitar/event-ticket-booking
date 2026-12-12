@@ -15,7 +15,7 @@ import type {
   EventRepository,
   NewEvent,
 } from '../../src/events/eventRepository.js';
-import { MAX_SEATS } from '../../src/events/eventSchemas.js';
+import { MAX_SEATS } from '../../src/events/limits.js';
 import type { Pagination } from '../../src/shared/pagination.js';
 
 /**
