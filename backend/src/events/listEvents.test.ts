@@ -202,3 +202,34 @@ describe('GET /api/events: pagination', () => {
     expect(response.body).toMatchObject({ total: 12, page: 1, limit: 10 });
   });
 });
+
+describe('GET /api/events: invalid pagination', () => {
+  it.each([
+    ['page=0', '?page=0', 'page'],
+    ['page=-1', '?page=-1', 'page'],
+    ['page=abc', '?page=abc', 'page'],
+    ['page=1.5', '?page=1.5', 'page'],
+    ['limit=0', '?limit=0', 'limit'],
+    ['limit=-5', '?limit=-5', 'limit'],
+    ['limit=abc', '?limit=abc', 'limit'],
+    ['limit=2.5', '?limit=2.5', 'limit'],
+    ['limit=101 (above the maximum of 100)', '?limit=101', 'limit'],
+    ['a repeated page parameter', '?page=1&page=2', 'page'],
+  ])('answers 400 for %s, naming the parameter', async (_label, query, name) => {
+    await createEventRow(prisma);
+
+    const response = await listEvents(query);
+
+    expect(response.status).toBe(400);
+    expect(response.body.error.code).toBe('VALIDATION_ERROR');
+    expect(response.body.error.message).toContain(name);
+    expect(response.body.data).toBeUndefined();
+  });
+
+  it('accepts limit=100, the largest allowed page size', async () => {
+    const response = await listEvents('?limit=100');
+
+    expect(response.status).toBe(200);
+    expect(response.body.limit).toBe(100);
+  });
+});
