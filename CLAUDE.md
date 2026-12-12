@@ -192,6 +192,10 @@ The Vitest scripts pass `--configLoader bundle` (it avoids a Vite warning about 
     - `POST /api/events/:id/add-seats` (admin only) takes `{ "seats": n }`, a whole number from 1 to 1,000,000, and answers 200 with the event. Check order: 401, 403, 400 (body), 404, then 400 `SEATS_LIMIT_EXCEEDED` when the add would take the event above 1,000,000. The ceiling check and the increment are one conditional UPDATE, so they are atomic with bookings. Adding seats to an event that has started is allowed.
     - New error codes: `EVENT_STARTED` (422), `NOT_ENOUGH_SEATS` (422), `SEATS_LIMIT_EXCEEDED` (400).
 
+24. **Cancel and the seat ceiling; the start check lives in the update (Phase 6).** Refines decisions 9, 20 and 23.
+    - A cancel always succeeds when its checks pass, even if it takes `seatsAvailable` above 1,000,000. The 1,000,000 ceiling (decisions 13 and 20) applies only to admin input (create and add-seats), never to seats coming back from a cancellation. Giving seats back cannot be refused: the customer must not be stuck with a booking they may not cancel. The cancel increment has no ceiling condition.
+    - The `startsAt` check is part of the conditional update itself, for booking and for cancel, not only a read in the service. Booking updates the event `WHERE seats_available >= n AND starts_at > bookedAt`; cancel updates the booking `WHERE status = 'CONFIRMED'` and only when its event has `starts_at > cancelledAt`. A start time that passes between the service's read and the write is therefore still refused (422), and the service's earlier read exists only to give the documented check order and fast refusals. When the conditional update matches no row, the repository reads the row again inside the same transaction to say why (not found, already cancelled, started, not enough seats).
+
 ## Phases
 
 0. Setup: repo, tooling, docker-compose, test database setup, health-check test. Nothing more (no CI).
