@@ -63,6 +63,8 @@ describe('POST /api/events/:id/book: success', () => {
 
     const response = await book(event.id, { tickets: 3 });
 
+    // Check the status first, so a failed request reads as a wrong status, not a bad row lookup.
+    expect(response.status).toBe(201);
     const row = await prisma.booking.findUniqueOrThrow({ where: { id: response.body.id } });
     expect(row).toMatchObject({
       userId: user.id,
