@@ -133,3 +133,18 @@ describe('GET /api/events: only upcoming events', () => {
     expect((await listEvents()).body.total).toBe(0);
   });
 });
+
+describe('GET /api/events: order', () => {
+  const at = (offsetMs: number) => new Date(now.getTime() + offsetMs);
+  const codes = (body: { data: { code: string }[] }) => body.data.map((event) => event.code);
+
+  it('lists the soonest event first, whatever order the rows were created in', async () => {
+    await createEventRow(prisma, { code: 'THIRD', startsAt: at(3 * 60_000) });
+    await createEventRow(prisma, { code: 'FIRST', startsAt: at(1 * 60_000) });
+    await createEventRow(prisma, { code: 'SECOND', startsAt: at(2 * 60_000) });
+
+    const response = await listEvents();
+
+    expect(codes(response.body)).toEqual(['FIRST', 'SECOND', 'THIRD']);
+  });
+});
