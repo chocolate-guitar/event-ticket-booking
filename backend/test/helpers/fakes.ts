@@ -1,7 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import type { Booking } from '../../src/bookings/booking.js';
 import type { BookingRepository, NewBooking } from '../../src/bookings/bookingRepository.js';
-import { BookingNotFoundError, NotEnoughSeatsError } from '../../src/bookings/errors.js';
+import {
+  BookingAlreadyCancelledError,
+  BookingNotFoundError,
+  NotEnoughSeatsError,
+} from '../../src/bookings/errors.js';
 import type { Event } from '../../src/events/event.js';
 import {
   EventCodeAlreadyExistsError,
@@ -165,12 +169,34 @@ export class InMemoryBookingRepository implements BookingRepository {
     return this.bookings.find((booking) => booking.id === id) ?? null;
   }
 
-  async cancel(bookingId: string, _cancelledAt: Date): Promise<Booking> {
+  /** The cancelledAt value of every cancel() call, so a test can see which time the service passed. */
+  readonly cancelCalls: Date[] = [];
+
+  async cancel(bookingId: string, cancelledAt: Date): Promise<Booking> {
+    this.cancelCalls.push(cancelledAt);
     const index = this.bookings.findIndex((booking) => booking.id === bookingId);
     const booking = this.bookings[index];
     if (!booking) throw new BookingNotFoundError();
+    if (booking.status === 'CANCELLED') throw new BookingAlreadyCancelledError();
+    const event = await this.events.findById(booking.eventId);
+    if (event) this.events.setSeats(event.id, event.seatsAvailable + booking.tickets);
     const cancelled: Booking = { ...booking, status: 'CANCELLED' };
     this.bookings[index] = cancelled;
     return cancelled;
+  }
+
+  /** Adds a booking straight to the fake, the way a test sets up "this user already booked". */
+  seed(overrides: Partial<Booking> & Pick<Booking, 'userId' | 'eventId'>): Booking {
+    const booking: Booking = {
+      id: randomUUID(),
+      tickets: 2,
+      priceMinor: 1000,
+      totalPriceMinor: 2000n,
+      status: 'CONFIRMED',
+      bookedAt: new Date('2030-01-01T09:00:00.000Z'),
+      ...overrides,
+    };
+    this.bookings.push(booking);
+    return booking;
   }
 }
