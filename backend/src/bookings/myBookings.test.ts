@@ -54,6 +54,19 @@ describe('GET /api/bookings/me: whose bookings', () => {
   });
 });
 
+describe('GET /api/bookings/me: cancelled bookings', () => {
+  it('includes cancelled bookings, marked CANCELLED', async () => {
+    const event = await createEventRow(prisma);
+    const cancelled = await createBookingRow(prisma, me.id, event.id, { status: 'CANCELLED' });
+
+    const response = await myBookings();
+
+    expect(response.body.data).toHaveLength(1);
+    expect(response.body.data[0]).toMatchObject({ id: cancelled.id, status: 'CANCELLED' });
+    expect(response.body.total).toBe(1);
+  });
+});
+
 describe('GET /api/bookings/me: what each item carries', () => {
   it("has the booking, decimal price and total, and the event's id, code, name, venue and start", async () => {
     const startsAt = new Date('2030-03-05T18:30:00.000Z');
