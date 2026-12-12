@@ -1,7 +1,7 @@
 import { Prisma, type PrismaClient } from '../generated/prisma/client.js';
 import type { Pagination } from '../shared/pagination.js';
 import type { Event } from './event.js';
-import { EventCodeAlreadyExistsError } from './errors.js';
+import { EventCodeAlreadyExistsError, EventHasBookingsError } from './errors.js';
 
 export type NewEvent = Omit<Event, 'id'>;
 
@@ -66,8 +66,15 @@ export class PrismaEventRepository implements EventRepository {
       return true;
     } catch (error) {
       // P2025: no row matched the id. That is an answer ("no such event"), not a failure.
-      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') {
-        return false;
+      if (error instanceof Prisma.PrismaClientKnownRequestError) {
+        if (error.code === 'P2025') {
+          return false;
+        }
+        // P2003: a booking now points at the event (one slipped in after the service's check). The
+        // foreign key refuses the delete; report it as the same rule, not as a database failure.
+        if (error.code === 'P2003') {
+          throw new EventHasBookingsError();
+        }
       }
       throw error;
     }
