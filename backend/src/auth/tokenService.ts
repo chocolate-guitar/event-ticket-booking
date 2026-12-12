@@ -1,4 +1,4 @@
-import { SignJWT } from 'jose';
+import { decodeJwt, SignJWT } from 'jose';
 import type { Clock } from '../shared/clock.js';
 import type { UserRole } from './user.js';
 
@@ -22,5 +22,15 @@ export class TokenService {
       .setIssuedAt(issuedAt)
       .setExpirationTime(issuedAt + this.lifetimeSeconds)
       .sign(this.key);
+  }
+
+  /**
+   * Reads the user out of a token.
+   * NAIVE ON PURPOSE: this only decodes; the signature is not checked yet. The tampered-token
+   * test (next) forces real verification.
+   */
+  async verify(token: string): Promise<{ id: string; role: UserRole }> {
+    const payload = decodeJwt(token);
+    return { id: payload.sub as string, role: payload['role'] as UserRole };
   }
 }
