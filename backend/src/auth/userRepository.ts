@@ -1,11 +1,13 @@
 import { Prisma, type PrismaClient } from '../generated/prisma/client.js';
 import { EmailAlreadyRegisteredError } from './errors.js';
-import type { User } from './user.js';
+import type { User, UserRole } from './user.js';
 
 export interface NewUser {
   name: string;
   email: string;
   passwordHash: string;
+  /** Omitted for normal sign-ups (the database default is USER). Only the seed script sets it. */
+  role?: UserRole;
 }
 
 /** All user persistence goes through this interface so services can be tested with fakes. */
