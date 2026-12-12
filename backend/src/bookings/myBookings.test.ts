@@ -179,4 +179,27 @@ describe('GET /api/bookings/me: canCancel', () => {
 
     expect(response.body.data[0].canCancel).toBe(true);
   });
+
+  it('is false for a cancelled booking, even when the event has not started', async () => {
+    const event = await createEventRow(prisma, { startsAt: new Date(now.getTime() + 3_600_000) });
+    await createBookingRow(prisma, me.id, event.id, { status: 'CANCELLED' });
+
+    const response = await myBookings();
+
+    expect(response.body.data[0].canCancel).toBe(false);
+  });
+
+  // The same boundary as cancelling itself (decision 1c): started means startsAt <= now.
+  it.each([
+    ['one millisecond before the event starts', 1, true],
+    ['the instant the event starts', 0, false],
+    ['one millisecond after the event starts', -1, false],
+  ])('is %s: canCancel %s', async (_label, startsInMs, expected) => {
+    const event = await createEventRow(prisma, { startsAt: new Date(now.getTime() + startsInMs) });
+    await createBookingRow(prisma, me.id, event.id);
+
+    const response = await myBookings();
+
+    expect(response.body.data[0].canCancel).toBe(expected);
+  });
 });
