@@ -1,0 +1,72 @@
+import request from 'supertest';
+import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { createTestApp } from '../../test/helpers/app.js';
+import { createUserAndLogin, type LoggedInUser } from '../../test/helpers/auth.js';
+import { FakeClock } from '../../test/helpers/clock.js';
+import { createTestPrisma, resetDatabase } from '../../test/helpers/db.js';
+import { createEventRow, FUTURE_START } from '../../test/helpers/events.js';
+
+const prisma = createTestPrisma();
+const now = new Date('2030-01-01T10:00:00.000Z');
+const clock = new FakeClock(now);
+const app = createTestApp(prisma, { clock });
+
+let admin: LoggedInUser;
+
+beforeEach(async () => {
+  await resetDatabase(prisma);
+  clock.set(now);
+  admin = await createUserAndLogin(app, prisma, 'ADMIN');
+});
+
+afterAll(async () => {
+  await prisma.$disconnect();
+});
+
+function updateEvent(
+  id: string,
+  body: Record<string, unknown>,
+  authorization = admin.authorization,
+) {
+  return request(app).put(`/api/events/${id}`).set('Authorization', authorization).send(body);
+}
+
+describe('PUT /api/events/:id', () => {
+  it('lets an admin change an event: 200, the new public shape, and the stored row updated', async () => {
+    const event = await createEventRow(prisma, {
+      code: 'UPD-1',
+      name: 'Old name',
+      venue: 'Old venue',
+      category: 'concert',
+      priceMinor: 1000,
+      seatsAvailable: 25,
+    });
+
+    const response = await updateEvent(event.id, {
+      name: 'New name',
+      venue: 'New venue',
+      category: 'theatre',
+      price: 12.5,
+    });
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({
+      id: event.id,
+      code: 'UPD-1',
+      name: 'New name',
+      venue: 'New venue',
+      category: 'theatre',
+      startsAt: FUTURE_START,
+      price: 12.5,
+      seatsAvailable: 25,
+    });
+    const row = await prisma.event.findUniqueOrThrow({ where: { id: event.id } });
+    expect(row).toMatchObject({
+      name: 'New name',
+      venue: 'New venue',
+      category: 'theatre',
+      priceMinor: 1250,
+      seatsAvailable: 25,
+    });
+  });
+});
