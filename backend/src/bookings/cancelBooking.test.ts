@@ -128,3 +128,17 @@ describe('POST /api/bookings/:id/cancel: ownership', () => {
     await expectUntouched(booking, event);
   });
 });
+
+describe('POST /api/bookings/:id/cancel: already cancelled', () => {
+  it('answers 409 BOOKING_ALREADY_CANCELLED and does not give the seats back twice', async () => {
+    const { event, booking } = await bookedEvent();
+    await cancel(booking.id, owner.authorization);
+    const seatsAfterFirst = await prisma.event.findUniqueOrThrow({ where: { id: event.id } });
+
+    const response = await cancel(booking.id, owner.authorization);
+
+    expect(response.status).toBe(409);
+    expect(response.body.error.code).toBe('BOOKING_ALREADY_CANCELLED');
+    await expectUntouched({ id: booking.id, status: 'CANCELLED' }, seatsAfterFirst);
+  });
+});
