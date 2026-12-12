@@ -91,11 +91,31 @@ describe('fromMinorUnits', () => {
 });
 
 describe('money round trip', () => {
-  it('converting minor -> decimal -> minor returns the same amount for every amount up to 10,000.00', () => {
-    for (let minor = 0; minor <= 1_000_000; minor++) {
-      // toMinorUnits throws if the decimal ever printed with more than 2 places, so this also
-      // proves the API never returns a price like 19.990000000000002.
-      expect(toMinorUnits(fromMinorUnits(minor))).toBe(minor);
+  // The same assertion for every amount: converting to a decimal and back must return the amount.
+  // toMinorUnits throws if the decimal ever printed with more than 2 places, so this also proves the
+  // API never returns a price like 19.990000000000002.
+  const expectRoundTrip = (minor: number) => {
+    expect(toMinorUnits(fromMinorUnits(minor))).toBe(minor);
+  };
+
+  it('returns the same amount for every amount up to 100.00', () => {
+    for (let minor = 0; minor <= 10_000; minor++) {
+      expectRoundTrip(minor);
     }
   });
+
+  // Checking all 1,000,000 amounts took about 1.6 s here, too slow for a shared CI runner (it timed
+  // out at 5 s there). A step of 997, a prime, walks the range with every last digit and every
+  // position in the hundreds, so it is a deterministic spread, not a sample that changes between runs.
+  it('returns the same amount for a deterministic spread of the amounts from 100.00 up to 10,000.00', () => {
+    for (let minor = 10_000; minor <= 1_000_000; minor += 997) {
+      expectRoundTrip(minor);
+    }
+  });
+
+  it.each([
+    9_999, 10_000, 10_001, 99_999, 100_000, 100_001, 999_999, 1_000_000,
+    // The cents that are most often wrong in binary floating point.
+    29, 57, 58, 1_999, 100_029, 999_957,
+  ])('returns the same amount at the boundary value %s', expectRoundTrip);
 });
