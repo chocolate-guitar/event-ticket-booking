@@ -61,3 +61,15 @@ describe('POST /api/bookings/:id/cancel: authentication', () => {
     await expectUntouched(booking, event);
   });
 });
+
+describe('POST /api/bookings/:id/cancel: unknown booking', () => {
+  it('answers 404 BOOKING_NOT_FOUND for an id no booking has, and changes nothing', async () => {
+    const { event, booking } = await bookedEvent();
+
+    const response = await cancel('00000000-0000-4000-8000-000000000000', owner.authorization);
+
+    expect(response.status).toBe(404);
+    expect(response.body.error.code).toBe('BOOKING_NOT_FOUND');
+    await expectUntouched(booking, event);
+  });
+});
