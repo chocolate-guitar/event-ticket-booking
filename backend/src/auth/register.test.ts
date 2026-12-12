@@ -69,4 +69,18 @@ describe('POST /api/auth/register', () => {
       .send({ ...validBody, email: 'ASHA@example.com' });
     expect(duplicate.status).toBe(409);
   });
+
+  it.each(['not-an-email', 'missing-at.example.com', 'a@', '', '   '])(
+    'rejects the invalid email %j with 400 and a message naming the email',
+    async (email) => {
+      const response = await request(app)
+        .post('/api/auth/register')
+        .send({ ...validBody, email });
+
+      expect(response.status).toBe(400);
+      expect(response.body.error.code).toBe('VALIDATION_ERROR');
+      expect(response.body.error.message).toMatch(/email/i);
+      expect(await prisma.user.count()).toBe(0);
+    },
+  );
 });
