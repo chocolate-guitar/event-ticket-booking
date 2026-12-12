@@ -45,3 +45,17 @@ describe('POST /api/events', () => {
     expect(row.startsAt.toISOString()).toBe(FUTURE_START);
   });
 });
+
+describe('POST /api/events: event code normalisation', () => {
+  it('trims and uppercases the code, and stores and returns the normalised value', async () => {
+    const response = await request(app)
+      .post('/api/events')
+      .set('Authorization', admin.authorization)
+      .send(validEventBody({ code: '  con-001 ' }));
+
+    expect(response.status).toBe(201);
+    expect(response.body.code).toBe('CON-001');
+    const row = await prisma.event.findUniqueOrThrow({ where: { id: response.body.id } });
+    expect(row.code).toBe('CON-001');
+  });
+});
