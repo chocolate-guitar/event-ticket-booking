@@ -169,14 +169,21 @@ export class InMemoryBookingRepository implements BookingRepository {
     return this.bookings.find((booking) => booking.id === id) ?? null;
   }
 
-  async listByUser(userId: string): Promise<BookingWithEvent[]> {
-    const mine = this.bookings.filter((booking) => booking.userId === userId);
-    return Promise.all(
-      mine.map(async (booking) => ({
+  async listByUser(
+    userId: string,
+    { limit, offset }: Pagination,
+  ): Promise<{ items: BookingWithEvent[]; total: number }> {
+    const mine = this.bookings
+      .filter((booking) => booking.userId === userId)
+      .sort((a, b) => b.bookedAt.getTime() - a.bookedAt.getTime() || b.id.localeCompare(a.id));
+    const page = mine.slice(offset, offset + limit);
+    const items = await Promise.all(
+      page.map(async (booking) => ({
         booking,
         event: (await this.events.findById(booking.eventId))!,
       })),
     );
+    return { items, total: mine.length };
   }
 
   /** The cancelledAt value of every cancel() call, so a test can see which time the service passed. */

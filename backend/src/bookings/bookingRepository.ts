@@ -1,5 +1,6 @@
 import { EventNotFoundError } from '../events/errors.js';
 import { Prisma, type PrismaClient } from '../generated/prisma/client.js';
+import type { Pagination } from '../shared/pagination.js';
 import type { Booking, BookingWithEvent } from './booking.js';
 import {
   BookingAlreadyCancelledError,
@@ -35,8 +36,14 @@ export interface BookingRepository {
   cancel(bookingId: string, cancelledAt: Date): Promise<Booking>;
   /** The booking with this id, or null if there is none. */
   findById(id: string): Promise<Booking | null>;
-  /** Every booking this user made, each with its event. */
-  listByUser(userId: string): Promise<BookingWithEvent[]>;
+  /**
+   * One page of the bookings this user made, newest first, each with its event, plus how many
+   * bookings the user has in total.
+   */
+  listByUser(
+    userId: string,
+    pagination: Pagination,
+  ): Promise<{ items: BookingWithEvent[]; total: number }>;
 }
 
 /** Maps a database row to the app's Booking: the table's created_at is the booking time. */
@@ -100,14 +107,23 @@ export class PrismaBookingRepository implements BookingRepository {
     return row && toBooking(row);
   }
 
-  async listByUser(userId: string): Promise<BookingWithEvent[]> {
-    const rows = await this.prisma.booking.findMany({
-      where: { userId },
-      include: { event: true },
-      // Newest first. The id breaks ties, so the order is total and stable.
-      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-    });
-    return rows.map(({ event, ...row }) => ({ booking: toBooking(row), event }));
+  async listByUser(
+    userId: string,
+    { limit, offset }: Pagination,
+  ): Promise<{ items: BookingWithEvent[]; total: number }> {
+    // One transaction, so the page and the total describe the same moment.
+    const [rows, total] = await this.prisma.$transaction([
+      this.prisma.booking.findMany({
+        where: { userId },
+        include: { event: true },
+        // Newest first. The id breaks ties, so the order is total and pages are stable.
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        skip: offset,
+        take: limit,
+      }),
+      this.prisma.booking.count({ where: { userId } }),
+    ]);
+    return { items: rows.map(({ event, ...row }) => ({ booking: toBooking(row), event })), total };
   }
 
   async cancel(bookingId: string, cancelledAt: Date): Promise<Booking> {

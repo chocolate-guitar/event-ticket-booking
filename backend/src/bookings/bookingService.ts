@@ -79,9 +79,9 @@ export class BookingService {
     return toPublicBooking(await this.bookings.cancel(bookingId, cancelledAt));
   }
 
-  /** The caller's own bookings, as one page of the paginated list shape. */
-  async listMine(userId: string, { page, limit }: Pagination) {
-    const bookings = await this.bookings.listByUser(userId);
-    return { data: bookings.map(toMyBooking), total: bookings.length, page, limit };
+  /** One page of the caller's own bookings, in the paginated list shape. */
+  async listMine(userId: string, pagination: Pagination) {
+    const { items, total } = await this.bookings.listByUser(userId, pagination);
+    return { data: items.map(toMyBooking), total, page: pagination.page, limit: pagination.limit };
   }
 }
