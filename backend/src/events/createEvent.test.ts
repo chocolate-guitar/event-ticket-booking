@@ -145,4 +145,19 @@ describe('POST /api/events: duplicate codes', () => {
     const stored = await prisma.event.findUniqueOrThrow({ where: { id: first.body.id } });
     expect(stored).toMatchObject({ name: 'Summer Concert', priceMinor: 1999, seatsAvailable: 100 });
   });
+
+  it('treats codes that differ only in case and spaces as duplicates (409)', async () => {
+    await request(app)
+      .post('/api/events')
+      .set('Authorization', admin.authorization)
+      .send(validEventBody({ code: 'CON-001' }));
+
+    const second = await request(app)
+      .post('/api/events')
+      .set('Authorization', admin.authorization)
+      .send(validEventBody({ code: '  con-001 ' }));
+
+    expect(second.status).toBe(409);
+    expect(await countEvents()).toBe(1);
+  });
 });
