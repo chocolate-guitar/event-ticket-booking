@@ -105,3 +105,16 @@ describe('POST /api/bookings/:id/cancel: success', () => {
     expect(after.seatsAvailable).toBe(10);
   });
 });
+
+describe('POST /api/bookings/:id/cancel: ownership', () => {
+  it('answers 403 when the booking belongs to someone else, and changes nothing', async () => {
+    const { event, booking } = await bookedEvent();
+    const stranger = await createUserAndLogin(app, prisma, 'USER', 'stranger@example.com');
+
+    const response = await cancel(booking.id, stranger.authorization);
+
+    expect(response.status).toBe(403);
+    expect(response.body.error.code).toBe('FORBIDDEN');
+    await expectUntouched(booking, event);
+  });
+});
