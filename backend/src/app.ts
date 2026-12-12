@@ -1,5 +1,6 @@
 import express, { type Express, type Router } from 'express';
 import type { DatabaseProbe } from './db/databaseProbe.js';
+import { errorHandler } from './http/errorHandler.js';
 
 /** Everything the HTTP layer needs from the outside world, injected so it can be faked in tests. */
 export interface AppDependencies {
@@ -32,6 +33,8 @@ export function createApp({ isDatabaseUp, apiRoutes = [] }: AppDependencies): Ex
   app.use((_req, res) => {
     res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Route not found' } });
   });
+
+  app.use(errorHandler);
 
   return app;
 }

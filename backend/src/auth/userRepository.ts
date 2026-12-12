@@ -1,4 +1,5 @@
-import type { PrismaClient } from '../generated/prisma/client.js';
+import { Prisma, type PrismaClient } from '../generated/prisma/client.js';
+import { EmailAlreadyRegisteredError } from './errors.js';
 import type { User } from './user.js';
 
 export interface NewUser {
@@ -15,7 +16,15 @@ export interface UserRepository {
 export class PrismaUserRepository implements UserRepository {
   constructor(private readonly prisma: PrismaClient) {}
 
-  create(newUser: NewUser): Promise<User> {
-    return this.prisma.user.create({ data: newUser });
+  async create(newUser: NewUser): Promise<User> {
+    try {
+      return await this.prisma.user.create({ data: newUser });
+    } catch (error) {
+      // Relying on the unique index (not a read-then-write check) keeps this safe under concurrency.
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+        throw new EmailAlreadyRegisteredError();
+      }
+      throw error;
+    }
   }
 }
