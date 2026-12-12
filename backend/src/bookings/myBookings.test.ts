@@ -1,0 +1,46 @@
+import request from 'supertest';
+import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { createTestApp } from '../../test/helpers/app.js';
+import { createUserAndLogin, type LoggedInUser } from '../../test/helpers/auth.js';
+import { createBookingRow } from '../../test/helpers/bookings.js';
+import { FakeClock } from '../../test/helpers/clock.js';
+import { createTestPrisma, resetDatabase } from '../../test/helpers/db.js';
+import { createEventRow } from '../../test/helpers/events.js';
+
+const prisma = createTestPrisma();
+const now = new Date('2030-01-01T10:00:00.000Z');
+const clock = new FakeClock(now);
+const app = createTestApp(prisma, { clock });
+
+let me: LoggedInUser;
+let someoneElse: LoggedInUser;
+
+beforeEach(async () => {
+  await resetDatabase(prisma);
+  clock.set(now);
+  me = await createUserAndLogin(app, prisma, 'USER', 'me@example.com');
+  someoneElse = await createUserAndLogin(app, prisma, 'USER', 'else@example.com');
+});
+
+afterAll(async () => {
+  await prisma.$disconnect();
+});
+
+function myBookings(query = '', authorization: string | undefined = me.authorization) {
+  const call = request(app).get(`/api/bookings/me${query}`);
+  return authorization === undefined ? call : call.set('Authorization', authorization);
+}
+
+describe('GET /api/bookings/me: whose bookings', () => {
+  it("lists the caller's bookings and no one else's, in the paginated list shape", async () => {
+    const event = await createEventRow(prisma);
+    const mine = await createBookingRow(prisma, me.id, event.id);
+    await createBookingRow(prisma, someoneElse.id, event.id);
+
+    const response = await myBookings();
+
+    expect(response.status).toBe(200);
+    expect(response.body.data.map((item: { id: string }) => item.id)).toEqual([mine.id]);
+    expect(response.body).toMatchObject({ total: 1, page: 1, limit: 10 });
+  });
+});
