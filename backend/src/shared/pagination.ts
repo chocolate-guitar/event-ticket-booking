@@ -14,7 +14,10 @@ export interface Pagination {
   offset: number;
 }
 
-/** STUB: always returns zeros. */
+const DEFAULT_PAGE = 1;
+const DEFAULT_LIMIT = 10;
+
+/** Reads `page` and `limit` from a query string. Only the defaults so far; see the tests that follow. */
 export function parsePagination(_query: { page?: unknown; limit?: unknown }): Pagination {
-  return { page: 0, limit: 0, offset: 0 };
+  return { page: DEFAULT_PAGE, limit: DEFAULT_LIMIT, offset: 0 };
 }
