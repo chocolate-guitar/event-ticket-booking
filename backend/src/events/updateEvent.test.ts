@@ -335,3 +335,31 @@ describe('PUT /api/events/:id: moving an event in time', () => {
     expect(response.body.startsAt).toBe(at(60_000).toISOString());
   });
 });
+
+describe('PUT /api/events/:id: side effects', () => {
+  it('never changes the price stored on an existing booking (price snapshot, decision 10)', async () => {
+    const user = await createUserAndLogin(app, prisma, 'USER');
+    const event = await createEventRow(prisma, { priceMinor: 1000 });
+    const booking = await prisma.booking.create({
+      data: {
+        userId: user.id,
+        eventId: event.id,
+        tickets: 3,
+        priceMinor: 1000,
+        totalPriceMinor: 3000,
+      },
+    });
+
+    const response = await updateEvent(event.id, { price: 99.99 });
+
+    expect(response.status).toBe(200);
+    expect(response.body.price).toBe(99.99);
+    const stored = await prisma.booking.findUniqueOrThrow({ where: { id: booking.id } });
+    expect(stored).toMatchObject({
+      priceMinor: 1000,
+      totalPriceMinor: 3000n,
+      tickets: 3,
+      status: 'CONFIRMED',
+    });
+  });
+});
