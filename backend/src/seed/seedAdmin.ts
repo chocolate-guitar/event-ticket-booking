@@ -1,4 +1,5 @@
 import type { PasswordHasher } from '../auth/passwordHasher.js';
+import { ConfigError } from '../config.js';
 import { EmailAlreadyRegisteredError } from '../auth/errors.js';
 import type { UserRepository } from '../auth/userRepository.js';
 
@@ -10,11 +11,12 @@ export async function seedAdmin(
   users: UserRepository,
   hasher: PasswordHasher,
 ): Promise<SeedResult> {
+  const { email, password } = readCredentials(env);
   try {
     await users.create({
       name: 'Administrator',
-      email: env.ADMIN_EMAIL!.trim().toLowerCase(),
-      passwordHash: await hasher.hash(env.ADMIN_PASSWORD!),
+      email: email.trim().toLowerCase(),
+      passwordHash: await hasher.hash(password),
       role: 'ADMIN',
     });
   } catch (error) {
@@ -25,4 +27,21 @@ export async function seedAdmin(
     throw error;
   }
   return 'created';
+}
+
+/** Reads both variables, or fails once with a message naming every one that is missing. */
+function readCredentials(env: NodeJS.ProcessEnv): { email: string; password: string } {
+  const email = env.ADMIN_EMAIL;
+  const password = env.ADMIN_PASSWORD;
+  const missing = [
+    ...(email?.trim() ? [] : ['ADMIN_EMAIL']),
+    ...(password?.trim() ? [] : ['ADMIN_PASSWORD']),
+  ];
+  if (missing.length > 0) {
+    const verb = missing.length === 1 ? 'is' : 'are';
+    throw new ConfigError(
+      `${missing.join(' and ')} ${verb} required to seed the admin. Set it in backend/.env`,
+    );
+  }
+  return { email: email as string, password: password as string };
 }
