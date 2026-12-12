@@ -254,3 +254,61 @@ describe('POST /api/events/:id/book: an event that has started (decision 1c)', (
     await expectNothingBooked(event.id, 10);
   });
 });
+
+describe('POST /api/events/:id/book: seats', () => {
+  it('books exactly the remaining seats and leaves seatsAvailable at 0', async () => {
+    const event = await createEventRow(prisma, { seatsAvailable: 4 });
+
+    const response = await book(event.id, { tickets: 4 });
+
+    expect(response.status).toBe(201);
+    expect((await prisma.event.findUniqueOrThrow({ where: { id: event.id } })).seatsAvailable).toBe(
+      0,
+    );
+    expect(await prisma.booking.count()).toBe(1);
+  });
+
+  it('answers 422 NOT_ENOUGH_SEATS for one ticket more than the seats left, and books nothing', async () => {
+    const event = await createEventRow(prisma, { seatsAvailable: 4 });
+
+    const response = await book(event.id, { tickets: 5 });
+
+    expect(response.status).toBe(422);
+    expect(response.body.error.code).toBe('NOT_ENOUGH_SEATS');
+    await expectNothingBooked(event.id, 4);
+  });
+
+  it('answers 422 NOT_ENOUGH_SEATS for a sold-out event, and books nothing', async () => {
+    const event = await createEventRow(prisma, { seatsAvailable: 0 });
+
+    const response = await book(event.id, { tickets: 1 });
+
+    expect(response.status).toBe(422);
+    expect(response.body.error.code).toBe('NOT_ENOUGH_SEATS');
+    await expectNothingBooked(event.id, 0);
+  });
+
+  it('answers 422 NOT_ENOUGH_SEATS, not a server error, for a count beyond the 32-bit range', async () => {
+    const event = await createEventRow(prisma, { seatsAvailable: 4 });
+
+    const response = await book(event.id, { tickets: 5_000_000_000 });
+
+    expect(response.status).toBe(422);
+    expect(response.body.error.code).toBe('NOT_ENOUGH_SEATS');
+    await expectNothingBooked(event.id, 4);
+  });
+
+  it('answers 422 for the second booking once the first has taken the seats', async () => {
+    const event = await createEventRow(prisma, { seatsAvailable: 5 });
+    await book(event.id, { tickets: 3 });
+
+    const response = await book(event.id, { tickets: 3 });
+
+    expect(response.status).toBe(422);
+    expect(response.body.error.code).toBe('NOT_ENOUGH_SEATS');
+    expect((await prisma.event.findUniqueOrThrow({ where: { id: event.id } })).seatsAvailable).toBe(
+      2,
+    );
+    expect(await prisma.booking.count()).toBe(1);
+  });
+});
