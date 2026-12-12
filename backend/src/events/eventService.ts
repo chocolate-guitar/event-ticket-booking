@@ -75,11 +75,14 @@ export class EventService {
   }
 
   /**
-   * Deletes an event. Only the first, unguarded version exists so far.
+   * Deletes an event. Only the first version exists so far: it does not yet check for bookings.
    * @param id the event to delete
+   * @throws EventNotFoundError when no event has this id
    */
   async delete(id: string): Promise<void> {
-    await this.events.delete(id);
+    if (!(await this.events.delete(id))) {
+      throw new EventNotFoundError();
+    }
   }
 
   /** An event that starts at this very instant counts as started, so equal to now is refused too. */

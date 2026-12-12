@@ -14,8 +14,8 @@ export type EventChanges = Partial<
 export interface EventRepository {
   create(newEvent: NewEvent): Promise<Event>;
   findById(id: string): Promise<Event | null>;
-  /** Removes the event with this id. */
-  delete(id: string): Promise<void>;
+  /** Removes the event with this id. Returns false when there was no such event. */
+  delete(id: string): Promise<boolean>;
   /** Applies the changes to the event with this id and returns it, or null if there is none. */
   update(id: string, changes: EventChanges): Promise<Event | null>;
   /**
@@ -54,8 +54,17 @@ export class PrismaEventRepository implements EventRepository {
     return this.prisma.event.findUnique({ where: { id } });
   }
 
-  async delete(id: string): Promise<void> {
-    await this.prisma.event.delete({ where: { id } });
+  async delete(id: string): Promise<boolean> {
+    try {
+      await this.prisma.event.delete({ where: { id } });
+      return true;
+    } catch (error) {
+      // P2025: no row matched the id. That is an answer ("no such event"), not a failure.
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') {
+        return false;
+      }
+      throw error;
+    }
   }
 
   async update(id: string, changes: EventChanges): Promise<Event | null> {
