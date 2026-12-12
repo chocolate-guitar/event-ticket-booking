@@ -3,6 +3,7 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { createApp } from './app.js';
 import { buildApiRoutes } from './container.js';
 import { loadConfig } from './config.js';
+import { systemClock } from './shared/clock.js';
 import { createDatabaseProbe } from './db/databaseProbe.js';
 import { PrismaClient } from './generated/prisma/client.js';
 
@@ -12,7 +13,7 @@ const prisma = new PrismaClient({
 });
 const app = createApp({
   isDatabaseUp: createDatabaseProbe(prisma),
-  apiRoutes: buildApiRoutes(prisma),
+  apiRoutes: buildApiRoutes({ prisma, config, clock: systemClock }),
 });
 
 app.listen(config.port, () => {

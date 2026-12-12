@@ -10,5 +10,9 @@ export function createAuthRouter(authService: AuthService): Router {
     res.status(201).json(user);
   });
 
+  router.post('/login', async (req, res) => {
+    res.json(await authService.login(req.body));
+  });
+
   return router;
 }

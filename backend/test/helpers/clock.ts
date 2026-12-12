@@ -1,5 +1,7 @@
+import type { Clock } from '../../src/shared/clock.js';
+
 /** A clock the test controls, so token expiry and event start times never need sleeping. */
-export class FakeClock {
+export class FakeClock implements Clock {
   constructor(private current: Date) {}
 
   now(): Date {

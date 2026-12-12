@@ -11,10 +11,15 @@ export interface NewUser {
 /** All user persistence goes through this interface so services can be tested with fakes. */
 export interface UserRepository {
   create(newUser: NewUser): Promise<User>;
+  findByEmail(email: string): Promise<User | null>;
 }
 
 export class PrismaUserRepository implements UserRepository {
   constructor(private readonly prisma: PrismaClient) {}
+
+  findByEmail(email: string): Promise<User | null> {
+    return this.prisma.user.findUnique({ where: { email } });
+  }
 
   async create(newUser: NewUser): Promise<User> {
     try {

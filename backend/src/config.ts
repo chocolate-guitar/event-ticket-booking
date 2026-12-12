@@ -5,6 +5,9 @@
 export interface AppConfig {
   port: number;
   databaseUrl: string;
+  jwtSecret: string;
+  /** How long a login token stays valid. */
+  jwtExpiresInSeconds: number;
 }
 
 /** Thrown at startup when the environment is unusable. The message says what to fix. */
@@ -24,6 +27,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   }
   return {
     port: Number(env.PORT ?? 3000),
+    jwtSecret: env.JWT_SECRET,
+    jwtExpiresInSeconds: 60 * 60,
     databaseUrl: env.DATABASE_URL ?? 'postgresql://postgres:postgres@localhost:5433/event_booking',
   };
 }

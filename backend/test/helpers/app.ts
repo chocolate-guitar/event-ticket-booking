@@ -1,17 +1,25 @@
 import type { Express } from 'express';
 import { createApp } from '../../src/app.js';
+import { loadConfig } from '../../src/config.js';
 import { buildApiRoutes } from '../../src/container.js';
 import type { PrismaClient } from '../../src/generated/prisma/client.js';
-import type { FakeClock } from './clock.js';
+import { systemClock, type Clock } from '../../src/shared/clock.js';
 
 /** A fixed 32+ character secret used only by tests. */
 export const TEST_JWT_SECRET = 'test-secret-test-secret-test-secret-0123456789';
 
 export interface TestAppOptions {
-  clock?: FakeClock;
+  clock?: Clock;
 }
 
 /** Builds the app exactly as production does, but wired to the test database. */
-export function createTestApp(prisma: PrismaClient, _options: TestAppOptions = {}): Express {
-  return createApp({ isDatabaseUp: async () => true, apiRoutes: buildApiRoutes(prisma) });
+export function createTestApp(
+  prisma: PrismaClient,
+  { clock = systemClock }: TestAppOptions = {},
+): Express {
+  const config = loadConfig({ JWT_SECRET: TEST_JWT_SECRET });
+  return createApp({
+    isDatabaseUp: async () => true,
+    apiRoutes: buildApiRoutes({ prisma, config, clock }),
+  });
 }
