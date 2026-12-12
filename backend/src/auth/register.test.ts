@@ -1,3 +1,4 @@
+import bcrypt from 'bcryptjs';
 import request from 'supertest';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { createTestApp } from '../../test/helpers/app.js';
@@ -25,5 +26,14 @@ describe('POST /api/auth/register', () => {
     expect(typeof response.body.id).toBe('string');
     expect(response.body).not.toHaveProperty('passwordHash');
     expect(response.body).not.toHaveProperty('password');
+  });
+
+  it('stores a bcrypt hash of the password, never the password itself', async () => {
+    await request(app).post('/api/auth/register').send(validBody);
+
+    const stored = await prisma.user.findFirstOrThrow({ where: { email: 'asha@example.com' } });
+    expect(stored.passwordHash).not.toBe(validBody.password);
+    expect(stored.passwordHash).toMatch(/^\$2[aby]\$/);
+    expect(await bcrypt.compare(validBody.password, stored.passwordHash)).toBe(true);
   });
 });
