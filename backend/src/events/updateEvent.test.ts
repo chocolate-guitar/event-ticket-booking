@@ -154,4 +154,23 @@ describe('PUT /api/events/:id: changing the code', () => {
     expect(response.status).toBe(200);
     expect(response.body).toMatchObject({ code: 'KEEP-ME', name: 'Renamed' });
   });
+
+  it('answers 409 when the code belongs to another event, and changes neither event', async () => {
+    const first = await createEventRow(prisma, { code: 'TAKEN', name: 'First' });
+    const second = await createEventRow(prisma, { code: 'FREE', name: 'Second' });
+
+    const response = await updateEvent(second.id, { code: 'TAKEN', name: 'Should not apply' });
+
+    expect(response.status).toBe(409);
+    expect(response.body.error.code).toBe('EVENT_CODE_ALREADY_EXISTS');
+    expect(response.body.error.message).toContain('TAKEN');
+    expect(await prisma.event.findUniqueOrThrow({ where: { id: first.id } })).toMatchObject({
+      code: 'TAKEN',
+      name: 'First',
+    });
+    expect(await prisma.event.findUniqueOrThrow({ where: { id: second.id } })).toMatchObject({
+      code: 'FREE',
+      name: 'Second',
+    });
+  });
 });
