@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { toMinorUnits } from './money.js';
+import { InvalidMoneyError, toMinorUnits } from './money.js';
 
 describe('toMinorUnits', () => {
   // Several of these are the classic float traps: 0.29 * 100 is 28.999999999999996 and
@@ -16,5 +16,17 @@ describe('toMinorUnits', () => {
     [0, 0],
   ])('converts the price %s to %s minor units', (price, minor) => {
     expect(toMinorUnits(price)).toBe(minor);
+  });
+});
+
+describe('toMinorUnits rejection', () => {
+  // Half a cent cannot be stored, so a third decimal place is refused, not rounded.
+  // 0.1 + 0.2 is 0.30000000000000004 in floating point: its text has 17 decimals.
+  it.each([
+    ['1.005', 1.005],
+    ['12.345', 12.345],
+    ['0.1 + 0.2', 0.1 + 0.2],
+  ])('rejects %s because it has more than 2 decimal places', (_label, price) => {
+    expect(() => toMinorUnits(price)).toThrow(InvalidMoneyError);
   });
 });
