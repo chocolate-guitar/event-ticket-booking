@@ -1,4 +1,5 @@
 import { Prisma, type PrismaClient } from '../generated/prisma/client.js';
+import type { Pagination } from '../shared/pagination.js';
 import type { Event } from './event.js';
 import { EventCodeAlreadyExistsError } from './errors.js';
 
@@ -7,19 +8,36 @@ export type NewEvent = Omit<Event, 'id'>;
 /** All event persistence goes through this interface so services can be tested with fakes. */
 export interface EventRepository {
   create(newEvent: NewEvent): Promise<Event>;
-  /** Events that start strictly after the given instant. */
-  listStartingAfter(instant: Date): Promise<Event[]>;
+  /**
+   * One page of the events that start strictly after the given instant, soonest first, plus how
+   * many events match in total.
+   */
+  listStartingAfter(
+    instant: Date,
+    pagination: Pagination,
+  ): Promise<{ events: Event[]; total: number }>;
 }
 
 export class PrismaEventRepository implements EventRepository {
   constructor(private readonly prisma: PrismaClient) {}
 
-  listStartingAfter(instant: Date): Promise<Event[]> {
-    return this.prisma.event.findMany({
-      where: { startsAt: { gt: instant } },
-      // Code is unique, so (startsAt, code) is a total order and pages are stable.
-      orderBy: [{ startsAt: 'asc' }, { code: 'asc' }],
-    });
+  async listStartingAfter(
+    instant: Date,
+    { limit, offset }: Pagination,
+  ): Promise<{ events: Event[]; total: number }> {
+    const where = { startsAt: { gt: instant } };
+    // One transaction, so the page and the total describe the same moment.
+    const [events, total] = await this.prisma.$transaction([
+      this.prisma.event.findMany({
+        where,
+        // Code is unique, so (startsAt, code) is a total order and pages are stable.
+        orderBy: [{ startsAt: 'asc' }, { code: 'asc' }],
+        skip: offset,
+        take: limit,
+      }),
+      this.prisma.event.count({ where }),
+    ]);
+    return { events, total };
   }
 
   async create(newEvent: NewEvent): Promise<Event> {

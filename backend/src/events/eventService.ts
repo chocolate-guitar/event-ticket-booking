@@ -1,4 +1,5 @@
 import type { Clock } from '../shared/clock.js';
+import type { Pagination } from '../shared/pagination.js';
 import { EventInThePastError } from './errors.js';
 import { toPublicEvent, type PublicEvent } from './event.js';
 import type { EventRepository } from './eventRepository.js';
@@ -37,10 +38,15 @@ export class EventService {
 
   /**
    * Lists the upcoming events: those that start strictly after now (decision 1c).
-   * @returns the upcoming events in the paged response shape
+   * @param pagination the validated page, limit and offset
+   * @returns the requested page of upcoming events, soonest first, with the overall total
    */
-  async list(): Promise<EventPage> {
-    const events = await this.events.listStartingAfter(this.clock.now());
-    return { data: events.map(toPublicEvent), total: events.length, page: 1, limit: 10 };
+  async list({ page, limit, offset }: Pagination): Promise<EventPage> {
+    const { events, total } = await this.events.listStartingAfter(this.clock.now(), {
+      page,
+      limit,
+      offset,
+    });
+    return { data: events.map(toPublicEvent), total, page, limit };
   }
 }
