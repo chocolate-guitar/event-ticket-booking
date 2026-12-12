@@ -111,6 +111,18 @@ describe('GET /api/bookings/me: pagination', () => {
   });
 });
 
+describe('GET /api/bookings/me: invalid pagination', () => {
+  it.each(['?page=0', '?page=-1', '?page=abc', '?page=1.5', '?limit=0', '?limit=101', '?limit=x'])(
+    'answers 400 for %s',
+    async (query) => {
+      const response = await myBookings(query);
+
+      expect(response.status).toBe(400);
+      expect(response.body.error.code).toBe('VALIDATION_ERROR');
+    },
+  );
+});
+
 describe('GET /api/bookings/me: cancelled bookings', () => {
   it('includes cancelled bookings, marked CANCELLED', async () => {
     const event = await createEventRow(prisma);
