@@ -126,4 +126,27 @@ describe('POST /api/auth/register', () => {
 
     expect(response.status).toBe(201);
   });
+
+  it.each(['', '   '])(
+    'rejects the blank name %j with 400 and a message naming the name',
+    async (name) => {
+      const response = await request(app)
+        .post('/api/auth/register')
+        .send({ ...validBody, name });
+
+      expect(response.status).toBe(400);
+      expect(response.body.error.code).toBe('VALIDATION_ERROR');
+      expect(response.body.error.message).toMatch(/name/i);
+      expect(await prisma.user.count()).toBe(0);
+    },
+  );
+
+  it('stores and returns the name without surrounding spaces', async () => {
+    const response = await request(app)
+      .post('/api/auth/register')
+      .send({ ...validBody, name: '  Asha Rao  ' });
+
+    expect(response.body.name).toBe('Asha Rao');
+    expect((await prisma.user.findFirstOrThrow()).name).toBe('Asha Rao');
+  });
 });
