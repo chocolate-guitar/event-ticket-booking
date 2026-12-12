@@ -34,4 +34,20 @@ describe('seedAdmin', () => {
     expect(admin.passwordHash).not.toBe(env.ADMIN_PASSWORD);
     expect(await bcrypt.compare(env.ADMIN_PASSWORD, admin.passwordHash)).toBe(true);
   });
+
+  it('does not create a second admin or touch the existing one when run twice', async () => {
+    await seedAdmin(env, users, hasher);
+    const before = await prisma.user.findFirstOrThrow();
+
+    const secondRun = await seedAdmin(
+      { ...env, ADMIN_PASSWORD: 'a-different-password-456' },
+      users,
+      hasher,
+    );
+
+    expect(secondRun).toBe('already-exists');
+    expect(await prisma.user.count()).toBe(1);
+    const after = await prisma.user.findFirstOrThrow();
+    expect(after.passwordHash).toBe(before.passwordHash);
+  });
 });
