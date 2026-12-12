@@ -208,3 +208,45 @@ describe('PUT /api/events/:id: seats cannot be edited here', () => {
     },
   );
 });
+
+describe('PUT /api/events/:id: field validation', () => {
+  // Each supplied field must pass the same rule as on create.
+  it.each([
+    ['an empty name', { name: '   ' }, 'name:'],
+    ['an empty venue', { venue: '' }, 'venue:'],
+    ['an empty category', { category: '' }, 'category:'],
+    ['an empty code', { code: '  ' }, 'code:'],
+    ['a name over 200 characters', { name: 'x'.repeat(201) }, 'name:'],
+    ['a price with 3 decimals', { price: 1.005 }, 'price:'],
+    ['a negative price', { price: -5 }, 'price:'],
+    ['a price given as a string', { price: '12.50' }, 'price:'],
+    ['a price above 1,000,000.00', { price: 1_000_000.01 }, 'price:'],
+    ['a start time without a timezone', { startsAt: '2030-03-01T10:00:00' }, 'startsAt:'],
+    ['a start time that is not a date', { startsAt: 'next friday' }, 'startsAt:'],
+  ])('answers 400 naming the field for %s, and changes nothing', async (_label, body, field) => {
+    const event = await createEventRow(prisma, {
+      code: 'VAL-1',
+      name: 'Untouched',
+      priceMinor: 1000,
+    });
+
+    const response = await updateEvent(event.id, body);
+
+    expect(response.status).toBe(400);
+    expect(response.body.error.code).toBe('VALIDATION_ERROR');
+    expect(response.body.error.message).toContain(field);
+    expect(await prisma.event.findUniqueOrThrow({ where: { id: event.id } })).toMatchObject({
+      code: 'VAL-1',
+      name: 'Untouched',
+      venue: 'Row hall',
+      priceMinor: 1000,
+    });
+  });
+
+  it('accepts a price of 0 (free) and the maximum 1,000,000.00', async () => {
+    const event = await createEventRow(prisma, { priceMinor: 1000 });
+
+    expect((await updateEvent(event.id, { price: 0 })).body.price).toBe(0);
+    expect((await updateEvent(event.id, { price: 1_000_000 })).body.price).toBe(1_000_000);
+  });
+});
