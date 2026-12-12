@@ -866,3 +866,45 @@ describe('GET /api/events/search: % and _ are matched literally, not as SQL wild
     expect(codes(response.body)).toEqual(['W-4']);
   });
 });
+
+describe('GET /api/events/search: blank and repeated text filters', () => {
+  beforeEach(async () => {
+    await createEventRow(prisma, { code: 'T-1', startsAt: at(1_000) });
+    await createEventRow(prisma, { code: 'T-2', startsAt: at(2_000) });
+  });
+
+  // A search box that was left empty sends "name=": that means "no filter", not "match nothing".
+  it.each([
+    ['name', ''],
+    ['name', '   '],
+    ['venue', ''],
+    ['venue', '   '],
+    ['category', ''],
+    ['category', '   '],
+  ])('treats a blank %s=%j like no filter at all', async (name, value) => {
+    const response = await searchEvents({ [name]: value });
+
+    expect(response.status).toBe(200);
+    expect(codes(response.body)).toEqual(['T-1', 'T-2']);
+    expect(response.body.total).toBe(2);
+  });
+
+  it.each([
+    ['name', ['a', 'b']],
+    ['venue', ['a', 'b']],
+    ['category', ['a', 'b']],
+  ])('answers 400 for a repeated %s parameter, naming it', async (name, value) => {
+    const response = await searchEvents({ [name]: value });
+
+    expect(response.status).toBe(400);
+    expect(response.body.error.code).toBe('VALIDATION_ERROR');
+    expect(response.body.error.message).toContain(name);
+  });
+
+  it('ignores query parameters it does not know (decision 1a: unknown fields are stripped)', async () => {
+    const response = await searchEvents({ colour: 'red', code: 'T-1' });
+
+    expect(response.status).toBe(200);
+    expect(codes(response.body)).toEqual(['T-1', 'T-2']);
+  });
+});
