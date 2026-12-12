@@ -88,3 +88,91 @@ describe('POST /api/events/:id/book: success', () => {
     expect(response.body.userId).toBe(admin.id);
   });
 });
+
+/** A failed booking must leave the seats as they were and create no booking row. */
+async function expectNothingBooked(eventId: string, seatsAvailable: number) {
+  const event = await prisma.event.findUniqueOrThrow({ where: { id: eventId } });
+  expect(event.seatsAvailable).toBe(seatsAvailable);
+  expect(await prisma.booking.count()).toBe(0);
+}
+
+describe('POST /api/events/:id/book: authentication', () => {
+  it('answers 401 with no token, an invalid token or an expired token, and books nothing', async () => {
+    const event = await createEventRow(prisma, { seatsAvailable: 10 });
+
+    const noToken = await request(app).post(`/api/events/${event.id}/book`).send({ tickets: 1 });
+    const badToken = await book(event.id, { tickets: 1 }, 'Bearer not.a.token');
+    clock.advance(60 * 60 * 1000 + 1000);
+    const expired = await book(event.id, { tickets: 1 });
+
+    expect([noToken.status, badToken.status, expired.status]).toEqual([401, 401, 401]);
+    await expectNothingBooked(event.id, 10);
+  });
+});
+
+describe('POST /api/events/:id/book: tickets must be a whole number of at least 1', () => {
+  const invalidBodies: [string, unknown][] = [
+    ['a string ("2")', { tickets: '2' }],
+    ['a decimal (1.5)', { tickets: 1.5 }],
+    ['zero', { tickets: 0 }],
+    ['a negative number (-1)', { tickets: -1 }],
+    ['missing', {}],
+    ['null', { tickets: null }],
+    ['a boolean (true)', { tickets: true }],
+    ['an array ([1])', { tickets: [1] }],
+  ];
+
+  it.each(invalidBodies)(
+    'answers 400 VALIDATION_ERROR when tickets is %s, and books nothing',
+    async (_label, body) => {
+      const event = await createEventRow(prisma, { seatsAvailable: 10 });
+
+      const response = await book(event.id, body);
+
+      expect(response.status).toBe(400);
+      expect(response.body.error.code).toBe('VALIDATION_ERROR');
+      expect(response.body.error.message).toContain('tickets');
+      await expectNothingBooked(event.id, 10);
+    },
+  );
+
+  it('answers 400 when tickets is too large for a number (1e400 reads as Infinity), and books nothing', async () => {
+    const event = await createEventRow(prisma, { seatsAvailable: 10 });
+
+    const response = await request(app)
+      .post(`/api/events/${event.id}/book`)
+      .set('Authorization', user.authorization)
+      .set('Content-Type', 'application/json')
+      .send('{"tickets": 1e400}');
+
+    expect(response.status).toBe(400);
+    expect(response.body.error.code).toBe('VALIDATION_ERROR');
+    await expectNothingBooked(event.id, 10);
+  });
+
+  it('answers 400 when the request has no body at all, and books nothing', async () => {
+    const event = await createEventRow(prisma, { seatsAvailable: 10 });
+
+    const response = await request(app)
+      .post(`/api/events/${event.id}/book`)
+      .set('Authorization', user.authorization);
+
+    expect(response.status).toBe(400);
+    expect(response.body.error.code).toBe('VALIDATION_ERROR');
+    await expectNothingBooked(event.id, 10);
+  });
+
+  it('answers 400 MALFORMED_JSON for a body that is not JSON, and books nothing', async () => {
+    const event = await createEventRow(prisma, { seatsAvailable: 10 });
+
+    const response = await request(app)
+      .post(`/api/events/${event.id}/book`)
+      .set('Authorization', user.authorization)
+      .set('Content-Type', 'application/json')
+      .send('{"tickets": ');
+
+    expect(response.status).toBe(400);
+    expect(response.body.error.code).toBe('MALFORMED_JSON');
+    await expectNothingBooked(event.id, 10);
+  });
+});
