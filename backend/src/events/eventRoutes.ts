@@ -27,7 +27,7 @@ export function createEventsRouter(eventService: EventService, tokens: TokenServ
   });
 
   router.delete('/:id', requireRole('ADMIN'), async (req, res) => {
-    await eventService.delete(String(req.params.id));
+    await eventService.delete(parseEventId(req.params.id));
     res.status(204).end();
   });
 
