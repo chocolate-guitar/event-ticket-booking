@@ -19,7 +19,8 @@
     "db:generate": "prisma generate",
     "pretest": "prisma generate",
     "pretest:coverage": "prisma generate",
-    "pretypecheck": "prisma generate"
+    "pretypecheck": "prisma generate",
+    "seed": "tsx src/seed.ts"
   },
   "dependencies": {
     "@prisma/adapter-pg": "7.10.1",
