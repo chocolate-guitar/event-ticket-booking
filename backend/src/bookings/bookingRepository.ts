@@ -1,7 +1,12 @@
 import { EventNotFoundError } from '../events/errors.js';
 import { Prisma, type PrismaClient } from '../generated/prisma/client.js';
 import type { Booking } from './booking.js';
-import { BookingNotFoundError, EventStartedError, NotEnoughSeatsError } from './errors.js';
+import {
+  BookingAlreadyCancelledError,
+  BookingNotFoundError,
+  EventStartedError,
+  NotEnoughSeatsError,
+} from './errors.js';
 
 export interface NewBooking {
   userId: string;
@@ -23,6 +28,7 @@ export interface BookingRepository {
    * Marks the booking cancelled and returns it.
    * @param cancelledAt the Clock reading for this cancellation
    * @throws BookingNotFoundError when no booking has this id
+   * @throws BookingAlreadyCancelledError when the booking is not CONFIRMED any more
    */
   cancel(bookingId: string, cancelledAt: Date): Promise<Booking>;
   /** The booking with this id, or null if there is none. */
@@ -91,25 +97,27 @@ export class PrismaBookingRepository implements BookingRepository {
   }
 
   async cancel(bookingId: string, _cancelledAt: Date): Promise<Booking> {
-    try {
-      // One transaction: the status change and the seats coming back succeed or fail together.
-      return await this.prisma.$transaction(async (tx) => {
-        const row = await tx.booking.update({
-          where: { id: bookingId },
-          data: { status: 'CANCELLED' },
-        });
-        await tx.event.update({
-          where: { id: row.eventId },
-          data: { seatsAvailable: { increment: row.tickets } },
-        });
-        return toBooking(row);
+    // One transaction: the status change and the seats coming back succeed or fail together, and an
+    // error thrown inside rolls both back.
+    return this.prisma.$transaction(async (tx) => {
+      // Only a CONFIRMED booking can be cancelled, decided by the database in this one UPDATE. Two
+      // simultaneous cancels both pass any earlier read, but the second one's UPDATE matches no row
+      // once the first has committed, so the seats come back exactly once (decision 9).
+      const { count } = await tx.booking.updateMany({
+        where: { id: bookingId, status: 'CONFIRMED' },
+        data: { status: 'CANCELLED' },
       });
-    } catch (error) {
-      // P2025: no row matched the id. That is an answer ("no such booking"), not a failure.
-      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') {
-        throw new BookingNotFoundError();
+      if (count === 0) {
+        // Nothing changed: read the booking again to say why.
+        const existing = await tx.booking.findUnique({ where: { id: bookingId } });
+        throw existing ? new BookingAlreadyCancelledError() : new BookingNotFoundError();
       }
-      throw error;
-    }
+      const row = await tx.booking.findUniqueOrThrow({ where: { id: bookingId } });
+      await tx.event.update({
+        where: { id: row.eventId },
+        data: { seatsAvailable: { increment: row.tickets } },
+      });
+      return toBooking(row);
+    });
   }
 }
