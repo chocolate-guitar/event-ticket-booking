@@ -26,11 +26,14 @@ export class TokenService {
 
   /**
    * Checks the signature (HS256 only, so a token cannot choose a weaker algorithm) and returns
-   * the user. Throws if the token is invalid. Expiry is checked against the injected clock in
-   * the next step.
+   * the user. Throws if the token is invalid. Expiry is judged by the injected clock.
    */
   async verify(token: string): Promise<{ id: string; role: UserRole }> {
-    const { payload } = await jwtVerify(token, this.key, { algorithms: ['HS256'] });
+    const { payload } = await jwtVerify(token, this.key, {
+      algorithms: ['HS256'],
+      // Judge expiry by our injected clock, not the machine's, so tests need no sleeping.
+      currentDate: this.clock.now(),
+    });
     return { id: payload.sub as string, role: payload['role'] as UserRole };
   }
 }
