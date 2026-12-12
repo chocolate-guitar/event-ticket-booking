@@ -73,3 +73,25 @@ describe('POST /api/bookings/:id/cancel: unknown booking', () => {
     await expectUntouched(booking, event);
   });
 });
+
+describe('POST /api/bookings/:id/cancel: success', () => {
+  it('answers 200 with the booking marked CANCELLED, and stores the status', async () => {
+    const { event, booking } = await bookedEvent({ tickets: 2 });
+
+    const response = await cancel(booking.id, owner.authorization);
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({
+      id: booking.id,
+      userId: owner.id,
+      eventId: event.id,
+      tickets: 2,
+      price: 10,
+      totalPrice: 20,
+      status: 'CANCELLED',
+      bookedAt: booking.createdAt.toISOString(),
+    });
+    const row = await prisma.booking.findUniqueOrThrow({ where: { id: booking.id } });
+    expect(row.status).toBe('CANCELLED');
+  });
+});
