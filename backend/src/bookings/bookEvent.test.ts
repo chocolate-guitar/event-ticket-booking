@@ -312,3 +312,108 @@ describe('POST /api/events/:id/book: seats', () => {
     expect(await prisma.booking.count()).toBe(1);
   });
 });
+
+describe('POST /api/events/:id/book: the order of the checks', () => {
+  const unknownId = '00000000-0000-4000-8000-000000000000';
+
+  it('checks the token before the body: no token and an invalid body is 401', async () => {
+    const event = await createEventRow(prisma, { seatsAvailable: 10 });
+
+    const response = await request(app).post(`/api/events/${event.id}/book`).send({ tickets: 0 });
+
+    expect(response.status).toBe(401);
+  });
+
+  it('checks the body before the event: an invalid body for an unknown event is 400, not 404', async () => {
+    const response = await book(unknownId, { tickets: 0 });
+
+    expect(response.status).toBe(400);
+    expect(response.body.error.code).toBe('VALIDATION_ERROR');
+  });
+
+  it('checks the event exists before the rest: an unknown event with too many tickets is 404', async () => {
+    const response = await book(unknownId, { tickets: 5_000_000_000 });
+
+    expect(response.status).toBe(404);
+    expect(response.body.error.code).toBe('EVENT_NOT_FOUND');
+  });
+
+  it('checks the body before the start time: a started event with tickets of 0 is 400, not 422', async () => {
+    const event = await createEventRow(prisma, {
+      startsAt: new Date('2020-01-01T00:00:00.000Z'),
+      seatsAvailable: 10,
+    });
+
+    const response = await book(event.id, { tickets: 0 });
+
+    expect(response.status).toBe(400);
+    await expectNothingBooked(event.id, 10);
+  });
+
+  it('checks the start time before the seats: a started, sold-out event is EVENT_STARTED', async () => {
+    const event = await createEventRow(prisma, {
+      startsAt: new Date('2020-01-01T00:00:00.000Z'),
+      seatsAvailable: 0,
+    });
+
+    const response = await book(event.id, { tickets: 1 });
+
+    expect(response.status).toBe(422);
+    expect(response.body.error.code).toBe('EVENT_STARTED');
+    await expectNothingBooked(event.id, 0);
+  });
+});
+
+describe('POST /api/events/:id/book: the price snapshot (decision 10)', () => {
+  it('keeps an existing booking at the price it was made at when the event price changes later', async () => {
+    const admin = await createUserAndLogin(app, prisma, 'ADMIN');
+    const event = await createEventRow(prisma, { priceMinor: 1999, seatsAvailable: 10 });
+    const first = await book(event.id, { tickets: 2 });
+
+    const edit = await request(app)
+      .put(`/api/events/${event.id}`)
+      .set('Authorization', admin.authorization)
+      .send({ price: 25 });
+    const second = await book(event.id, { tickets: 2 });
+
+    expect(edit.status).toBe(200);
+    const firstRow = await prisma.booking.findUniqueOrThrow({ where: { id: first.body.id } });
+    expect(firstRow).toMatchObject({ priceMinor: 1999, totalPriceMinor: 3998n });
+    expect(second.body).toMatchObject({ price: 25, totalPrice: 50 });
+  });
+});
+
+describe('POST /api/events/:id/book: totals beyond 32 bits (decision 18)', () => {
+  it('stores and returns the total of 22 tickets at the maximum price, which overflows a 32-bit INT', async () => {
+    const event = await createEventRow(prisma, { priceMinor: 100_000_000, seatsAvailable: 50 });
+
+    const response = await book(event.id, { tickets: 22 });
+
+    expect(response.status).toBe(201);
+    expect(response.body).toMatchObject({ price: 1_000_000, totalPrice: 22_000_000 });
+    const row = await prisma.booking.findUniqueOrThrow({ where: { id: response.body.id } });
+    expect(row.totalPriceMinor).toBe(2_200_000_000n);
+  });
+
+  it('stores and returns the largest possible booking: 1,000,000.00 x 1,000,000 tickets', async () => {
+    const event = await createEventRow(prisma, {
+      priceMinor: 100_000_000,
+      seatsAvailable: 1_000_000,
+    });
+
+    const response = await book(event.id, { tickets: 1_000_000 });
+
+    expect(response.status).toBe(201);
+    expect(response.body).toMatchObject({
+      tickets: 1_000_000,
+      price: 1_000_000,
+      totalPrice: 1_000_000_000_000,
+    });
+    expect(response.text).toContain('"totalPrice":1000000000000');
+    const row = await prisma.booking.findUniqueOrThrow({ where: { id: response.body.id } });
+    expect(row.totalPriceMinor).toBe(100_000_000_000_000n);
+    expect((await prisma.event.findUniqueOrThrow({ where: { id: event.id } })).seatsAvailable).toBe(
+      0,
+    );
+  });
+});
