@@ -50,4 +50,19 @@ describe('seedAdmin', () => {
     const after = await prisma.user.findFirstOrThrow();
     expect(after.passwordHash).toBe(before.passwordHash);
   });
+
+  it.each([
+    ['ADMIN_EMAIL', { ADMIN_PASSWORD: env.ADMIN_PASSWORD }, /ADMIN_EMAIL/],
+    ['ADMIN_PASSWORD', { ADMIN_EMAIL: env.ADMIN_EMAIL }, /ADMIN_PASSWORD/],
+    ['an empty ADMIN_EMAIL', { ...env, ADMIN_EMAIL: '' }, /ADMIN_EMAIL/],
+    ['a blank ADMIN_PASSWORD', { ...env, ADMIN_PASSWORD: '   ' }, /ADMIN_PASSWORD/],
+  ])('fails with a clear message when %s is missing', async (_label, partialEnv, expected) => {
+    await expect(seedAdmin(partialEnv, users, hasher)).rejects.toThrow(expected);
+    await expect(seedAdmin(partialEnv, users, hasher)).rejects.toThrow(/is required|are required/);
+    expect(await prisma.user.count()).toBe(0);
+  });
+
+  it('names both variables when both are missing', async () => {
+    await expect(seedAdmin({}, users, hasher)).rejects.toThrow(/ADMIN_EMAIL.*ADMIN_PASSWORD/);
+  });
 });
