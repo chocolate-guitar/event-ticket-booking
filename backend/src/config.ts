@@ -8,6 +8,8 @@ export interface AppConfig {
   jwtSecret: string;
   /** How long a login token stays valid. */
   jwtExpiresInSeconds: number;
+  /** bcrypt work factor: higher is slower and harder to brute-force. */
+  bcryptRounds: number;
 }
 
 /** Thrown at startup when the environment is unusable. The message says what to fix. */
@@ -34,6 +36,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     port: Number(env.PORT ?? 3000),
     jwtSecret: env.JWT_SECRET,
     jwtExpiresInSeconds: 60 * 60,
+    bcryptRounds: 10,
     databaseUrl: loadDatabaseUrl(env),
   };
 }
