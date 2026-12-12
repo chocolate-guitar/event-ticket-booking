@@ -44,3 +44,37 @@ describe('GET /api/bookings/me: whose bookings', () => {
     expect(response.body).toMatchObject({ total: 1, page: 1, limit: 10 });
   });
 });
+
+describe('GET /api/bookings/me: what each item carries', () => {
+  it("has the booking, decimal price and total, and the event's id, code, name, venue and start", async () => {
+    const startsAt = new Date('2030-03-05T18:30:00.000Z');
+    const event = await createEventRow(prisma, {
+      code: 'JAZZ-9',
+      name: 'Jazz Night',
+      venue: 'Blue Hall',
+      startsAt,
+    });
+    const booking = await createBookingRow(prisma, me.id, event.id, {
+      tickets: 3,
+      priceMinor: 1999,
+    });
+
+    const response = await myBookings();
+
+    expect(response.body.data[0]).toMatchObject({
+      id: booking.id,
+      tickets: 3,
+      price: 19.99,
+      totalPrice: 59.97,
+      status: 'CONFIRMED',
+      bookedAt: booking.createdAt.toISOString(),
+      event: {
+        id: event.id,
+        code: 'JAZZ-9',
+        name: 'Jazz Night',
+        venue: 'Blue Hall',
+        startsAt: startsAt.toISOString(),
+      },
+    });
+  });
+});
