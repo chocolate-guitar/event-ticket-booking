@@ -16,6 +16,8 @@ export interface EventFilters {
   name?: string;
   /** Part of the venue, ignoring case. */
   venue?: string;
+  /** The whole category, ignoring case. */
+  category?: string;
 }
 
 /** All event persistence goes through this interface so services can be tested with fakes. */
@@ -70,13 +72,16 @@ export class PrismaEventRepository implements EventRepository {
 
   async search(
     instant: Date,
-    { name, venue }: EventFilters,
+    { name, venue, category }: EventFilters,
     { limit, offset }: Pagination,
   ): Promise<{ events: Event[]; total: number }> {
     const where = {
       startsAt: { gt: instant },
       ...(name === undefined ? {} : { name: { contains: name, mode: 'insensitive' as const } }),
       ...(venue === undefined ? {} : { venue: { contains: venue, mode: 'insensitive' as const } }),
+      ...(category === undefined
+        ? {}
+        : { category: { equals: category, mode: 'insensitive' as const } }),
     };
     // One transaction, so the page and the total describe the same moment.
     const [events, total] = await this.prisma.$transaction([

@@ -112,6 +112,7 @@ export type CreateEventInput = z.infer<typeof createEventSchema>;
 export const searchEventsSchema = z.object({
   name: z.string().trim().optional(),
   venue: z.string().trim().optional(),
+  category: z.string().trim().optional(),
 });
 
 export type SearchEventsInput = z.infer<typeof searchEventsSchema>;
