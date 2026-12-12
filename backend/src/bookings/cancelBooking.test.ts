@@ -105,7 +105,7 @@ describe('POST /api/bookings/:id/cancel: success', () => {
     expect(row.status).toBe('CANCELLED');
   });
 
-  it('gives the booking\'s tickets back to the seats available', async () => {
+  it("gives the booking's tickets back to the seats available", async () => {
     const { event, booking } = await bookedEvent({ tickets: 3, seatsAvailable: 7 });
 
     const response = await cancel(booking.id, owner.authorization);
@@ -167,7 +167,7 @@ describe('POST /api/bookings/:id/cancel: check order (decision 9)', () => {
     await expectUntouched({ id: booking.id, status: 'CANCELLED' }, event);
   });
 
-  it('answers 403, not 422, for someone else\'s booking of an event that has started', async () => {
+  it("answers 403, not 422, for someone else's booking of an event that has started", async () => {
     const { event, booking } = await bookedEvent({ startsInMs: -60_000 });
     const stranger = await createUserAndLogin(app, prisma, 'USER', 'stranger@example.com');
 
@@ -181,17 +181,22 @@ describe('POST /api/bookings/:id/cancel: check order (decision 9)', () => {
 describe('POST /api/bookings/:id/cancel: the start boundary (decision 1c)', () => {
   const startsAt = new Date('2030-02-01T19:00:00.000Z');
 
+  /**
+   * Sets the clock, then logs a user in, so the token is issued at the time under test: a token from
+   * the usual start of a test would have expired by the time the clock reaches the event.
+   */
   async function bookingAt(clockTime: Date) {
     const event = await createEventRow(prisma, { seatsAvailable: 8, startsAt });
-    const booking = await createBookingRow(prisma, owner.id, event.id, { tickets: 2 });
     clock.set(clockTime);
-    return { event, booking };
+    const user = await createUserAndLogin(app, prisma, 'USER', 'boundary@example.com');
+    const booking = await createBookingRow(prisma, user.id, event.id, { tickets: 2 });
+    return { event, booking, authorization: user.authorization };
   }
 
   it('cancels one millisecond before the event starts', async () => {
-    const { event, booking } = await bookingAt(new Date(startsAt.getTime() - 1));
+    const { event, booking, authorization } = await bookingAt(new Date(startsAt.getTime() - 1));
 
-    const response = await cancel(booking.id, owner.authorization);
+    const response = await cancel(booking.id, authorization);
 
     expect(response.status).toBe(200);
     const after = await prisma.event.findUniqueOrThrow({ where: { id: event.id } });
@@ -199,9 +204,9 @@ describe('POST /api/bookings/:id/cancel: the start boundary (decision 1c)', () =
   });
 
   it('refuses at the exact instant the event starts', async () => {
-    const { event, booking } = await bookingAt(startsAt);
+    const { event, booking, authorization } = await bookingAt(startsAt);
 
-    const response = await cancel(booking.id, owner.authorization);
+    const response = await cancel(booking.id, authorization);
 
     expect(response.status).toBe(422);
     expect(response.body.error.code).toBe('CANCELLATION_CLOSED');
@@ -209,9 +214,9 @@ describe('POST /api/bookings/:id/cancel: the start boundary (decision 1c)', () =
   });
 
   it('refuses one millisecond after the event starts', async () => {
-    const { event, booking } = await bookingAt(new Date(startsAt.getTime() + 1));
+    const { event, booking, authorization } = await bookingAt(new Date(startsAt.getTime() + 1));
 
-    const response = await cancel(booking.id, owner.authorization);
+    const response = await cancel(booking.id, authorization);
 
     expect(response.status).toBe(422);
     await expectUntouched(booking, event);
