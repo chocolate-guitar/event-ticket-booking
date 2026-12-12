@@ -1,5 +1,5 @@
 import { execSync } from 'node:child_process';
-import { TEST_DATABASE_URL } from './testDatabaseUrl';
+import { TEST_DATABASE_URL } from './testDatabaseUrl.js';
 
 /**
  * Runs once before the whole test run: brings the test database schema up to date.
@@ -15,6 +15,7 @@ export default function setup(): void {
     const output = String((error as { stderr?: Buffer }).stderr ?? error);
     throw new Error(
       `Could not prepare the test database. Is it running? Try: docker compose up -d db\n${output}`,
+      { cause: error },
     );
   }
 }
