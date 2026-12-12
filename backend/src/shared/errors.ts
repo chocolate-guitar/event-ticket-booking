@@ -12,3 +12,10 @@ export class AppError extends Error {
     this.name = new.target.name;
   }
 }
+
+/** 401: the caller has not proven who they are (no token, bad token, expired token). */
+export class UnauthenticatedError extends AppError {
+  constructor(message = 'Authentication required') {
+    super(401, 'UNAUTHENTICATED', message);
+  }
+}
