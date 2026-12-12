@@ -518,3 +518,130 @@ describe('GET /api/events/search: invalid dates and date ranges', () => {
     expect(response.status).toBe(400);
   });
 });
+
+describe('GET /api/events/search: price range filter', () => {
+  // Prices are decimals in the API and integer cents in the database (decision 7).
+  beforeEach(async () => {
+    await createEventRow(prisma, { code: 'P-FREE', priceMinor: 0, startsAt: at(1_000) });
+    await createEventRow(prisma, { code: 'P-029', priceMinor: 29, startsAt: at(2_000) });
+    await createEventRow(prisma, { code: 'P-1998', priceMinor: 1998, startsAt: at(3_000) });
+    await createEventRow(prisma, { code: 'P-1999', priceMinor: 1999, startsAt: at(4_000) });
+    await createEventRow(prisma, { code: 'P-2000', priceMinor: 2000, startsAt: at(5_000) });
+  });
+
+  it('minPrice alone includes an event priced exactly at it, not one cent below', async () => {
+    const response = await searchEvents({ minPrice: '19.99' });
+
+    expect(response.status).toBe(200);
+    expect(codes(response.body)).toEqual(['P-1999', 'P-2000']);
+    expect(response.body.total).toBe(2);
+  });
+
+  it('maxPrice alone includes an event priced exactly at it, not one cent above', async () => {
+    const response = await searchEvents({ maxPrice: '19.98' });
+
+    expect(response.status).toBe(200);
+    expect(codes(response.body)).toEqual(['P-FREE', 'P-029', 'P-1998']);
+    expect(response.body.total).toBe(3);
+  });
+
+  it('minPrice and maxPrice together form an inclusive range', async () => {
+    const response = await searchEvents({ minPrice: '19.98', maxPrice: '19.99' });
+
+    expect(codes(response.body)).toEqual(['P-1998', 'P-1999']);
+  });
+
+  it('accepts equal bounds, which select events at exactly that price', async () => {
+    const response = await searchEvents({ minPrice: '19.99', maxPrice: '19.99' });
+
+    expect(response.status).toBe(200);
+    expect(codes(response.body)).toEqual(['P-1999']);
+  });
+
+  it('converts 0.29 to 29 cents exactly, so it is not lost to 0.29 * 100 being 28.999...', async () => {
+    const response = await searchEvents({ minPrice: '0.29', maxPrice: '0.29' });
+
+    expect(codes(response.body)).toEqual(['P-029']);
+  });
+
+  it('treats 0 as a price: minPrice=0 keeps free events, maxPrice=0 selects only them', async () => {
+    const all = await searchEvents({ minPrice: '0' });
+    const free = await searchEvents({ maxPrice: '0' });
+
+    expect(all.body.total).toBe(5);
+    expect(codes(free.body)).toEqual(['P-FREE']);
+  });
+
+  it('accepts whole numbers and the sanity maximum of 1,000,000.00', async () => {
+    const whole = await searchEvents({ minPrice: '20' });
+    const max = await searchEvents({ maxPrice: '1000000.00' });
+
+    expect(codes(whole.body)).toEqual(['P-2000']);
+    expect(max.status).toBe(200);
+    expect(max.body.total).toBe(5);
+  });
+
+  it('returns an empty page when no event is priced inside the range', async () => {
+    const response = await searchEvents({ minPrice: '50', maxPrice: '60' });
+
+    expect(response.body).toEqual({ data: [], total: 0, page: 1, limit: 10 });
+  });
+});
+
+describe('GET /api/events/search: invalid prices and price ranges', () => {
+  it.each([
+    ['minPrice', 'abc'],
+    ['minPrice', '-1'],
+    ['minPrice', '1.005'],
+    ['minPrice', '12.345'],
+    ['minPrice', '0.30000000000000004'],
+    ['minPrice', '1e3'],
+    ['minPrice', '0x10'],
+    ['minPrice', '1,5'],
+    ['minPrice', ' 5'],
+    ['minPrice', 'NaN'],
+    ['minPrice', 'Infinity'],
+    ['minPrice', '1000000.01'],
+    ['minPrice', ''],
+    ['maxPrice', 'abc'],
+    ['maxPrice', '-0.01'],
+    ['maxPrice', '1.005'],
+    ['maxPrice', '1e3'],
+    ['maxPrice', '1000000.01'],
+    ['maxPrice', ''],
+  ])('answers 400 for %s=%j, naming the parameter', async (name, value) => {
+    await createEventRow(prisma);
+
+    const response = await searchEvents({ [name]: value });
+
+    expect(response.status).toBe(400);
+    expect(response.body.error.code).toBe('VALIDATION_ERROR');
+    expect(response.body.error.message).toContain(name);
+    expect(response.body.data).toBeUndefined();
+  });
+
+  it('answers 400 for a repeated minPrice parameter', async () => {
+    const response = await searchEvents({ minPrice: ['1', '2'] });
+
+    expect(response.status).toBe(400);
+    expect(response.body.error.message).toContain('minPrice');
+  });
+
+  it('answers 400 when minPrice is above maxPrice, even by one cent, and names both parameters', async () => {
+    await createEventRow(prisma, { priceMinor: 1000 });
+
+    const response = await searchEvents({ minPrice: '10.01', maxPrice: '10.00' });
+
+    expect(response.status).toBe(400);
+    expect(response.body.error.code).toBe('VALIDATION_ERROR');
+    expect(response.body.error.message).toContain('minPrice');
+    expect(response.body.error.message).toContain('maxPrice');
+    expect(response.body.data).toBeUndefined();
+  });
+
+  it('compares prices as numbers, not text: "9" is below "10" although "9" > "10" as text', async () => {
+    const response = await searchEvents({ minPrice: '9', maxPrice: '10' });
+
+    expect(response.status).toBe(200);
+  });
+});
