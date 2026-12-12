@@ -21,10 +21,7 @@ export class AuthService {
     return toPublicUser(user);
   }
 
-  async login(input: {
-    email: string;
-    password: string;
-  }): Promise<{ token: string; user: PublicUser }> {
+  async login(input: LoginInput): Promise<{ token: string; user: PublicUser }> {
     const user = await this.users.findByEmail(input.email);
     // Same error for "no such user" and "wrong password" so emails cannot be enumerated.
     if (!user || !(await this.hasher.verify(input.password, user.passwordHash))) {
