@@ -86,3 +86,21 @@ describe('PUT /api/events/:id: authentication', () => {
     expect(row.name).toBe('Untouched');
   });
 });
+
+describe('PUT /api/events/:id: authorisation', () => {
+  it('answers 403 for a logged-in USER, and leaves the event unchanged', async () => {
+    const user = await createUserAndLogin(app, prisma, 'USER');
+    const event = await createEventRow(prisma, {
+      code: 'ROLE-1',
+      name: 'Untouched',
+      priceMinor: 1000,
+    });
+
+    const response = await updateEvent(event.id, { name: 'Renamed', price: 1 }, user.authorization);
+
+    expect(response.status).toBe(403);
+    expect(response.body.error.code).toBe('FORBIDDEN');
+    const row = await prisma.event.findUniqueOrThrow({ where: { id: event.id } });
+    expect(row).toMatchObject({ name: 'Untouched', priceMinor: 1000 });
+  });
+});
