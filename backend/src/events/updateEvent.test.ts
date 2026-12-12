@@ -120,6 +120,18 @@ describe('PUT /api/events/:id: unknown event', () => {
   });
 });
 
+describe('PUT /api/events/:id: unknown event with a new start time', () => {
+  // With startsAt supplied the service looks the event up first; a missing event must still be a 404.
+  it('answers 404 EVENT_NOT_FOUND, not a server error, when the unknown event is given a startsAt', async () => {
+    const response = await updateEvent('00000000-0000-4000-8000-000000000000', {
+      startsAt: '2030-03-01T10:00:00Z',
+    });
+
+    expect(response.status).toBe(404);
+    expect(response.body.error.code).toBe('EVENT_NOT_FOUND');
+  });
+});
+
 describe('PUT /api/events/:id: malformed id', () => {
   // An id that is not a UUID cannot belong to any event, so it gets the same 404 as an unknown one.
   it.each(['not-a-uuid', '123', 'abc-def'])(
