@@ -4,6 +4,7 @@ import type { Booking } from './booking.js';
 import {
   BookingAlreadyCancelledError,
   BookingNotFoundError,
+  CancellationClosedError,
   EventStartedError,
   NotEnoughSeatsError,
 } from './errors.js';
@@ -29,6 +30,7 @@ export interface BookingRepository {
    * @param cancelledAt the Clock reading for this cancellation
    * @throws BookingNotFoundError when no booking has this id
    * @throws BookingAlreadyCancelledError when the booking is not CONFIRMED any more
+   * @throws CancellationClosedError when the event has started (startsAt <= cancelledAt)
    */
   cancel(bookingId: string, cancelledAt: Date): Promise<Booking>;
   /** The booking with this id, or null if there is none. */
@@ -96,21 +98,27 @@ export class PrismaBookingRepository implements BookingRepository {
     return row && toBooking(row);
   }
 
-  async cancel(bookingId: string, _cancelledAt: Date): Promise<Booking> {
+  async cancel(bookingId: string, cancelledAt: Date): Promise<Booking> {
     // One transaction: the status change and the seats coming back succeed or fail together, and an
     // error thrown inside rolls both back.
     return this.prisma.$transaction(async (tx) => {
-      // Only a CONFIRMED booking can be cancelled, decided by the database in this one UPDATE. Two
-      // simultaneous cancels both pass any earlier read, but the second one's UPDATE matches no row
-      // once the first has committed, so the seats come back exactly once (decision 9).
+      // Only a CONFIRMED booking of an event that has not started can be cancelled, decided by the
+      // database in this one UPDATE. Two simultaneous cancels both pass any earlier read, but the
+      // second one's UPDATE matches no row once the first has committed, so the seats come back
+      // exactly once (decisions 9 and 24).
       const { count } = await tx.booking.updateMany({
-        where: { id: bookingId, status: 'CONFIRMED' },
+        where: { id: bookingId, status: 'CONFIRMED', event: { startsAt: { gt: cancelledAt } } },
         data: { status: 'CANCELLED' },
       });
       if (count === 0) {
         // Nothing changed: read the booking again to say why.
         const existing = await tx.booking.findUnique({ where: { id: bookingId } });
-        throw existing ? new BookingAlreadyCancelledError() : new BookingNotFoundError();
+        if (!existing) {
+          throw new BookingNotFoundError();
+        }
+        throw existing.status === 'CANCELLED'
+          ? new BookingAlreadyCancelledError()
+          : new CancellationClosedError();
       }
       const row = await tx.booking.findUniqueOrThrow({ where: { id: bookingId } });
       await tx.event.update({
