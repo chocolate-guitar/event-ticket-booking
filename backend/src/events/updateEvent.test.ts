@@ -362,4 +362,21 @@ describe('PUT /api/events/:id: side effects', () => {
       status: 'CONFIRMED',
     });
   });
+
+  it('ignores fields it does not know, such as id or createdAt, instead of applying them', async () => {
+    const event = await createEventRow(prisma, { code: 'STRIP-1' });
+
+    const response = await updateEvent(event.id, {
+      name: 'Renamed',
+      id: '00000000-0000-4000-8000-000000000000',
+      createdAt: '1999-01-01T00:00:00Z',
+      priceMinor: 1,
+    });
+
+    expect(response.status).toBe(200);
+    expect(response.body.id).toBe(event.id);
+    const row = await prisma.event.findUniqueOrThrow({ where: { id: event.id } });
+    expect(row.priceMinor).toBe(1000);
+    expect(row.createdAt.toISOString()).toBe(event.createdAt.toISOString());
+  });
 });
