@@ -13,6 +13,8 @@ const prisma = new PrismaClient({
 });
 const app = createApp({
   isDatabaseUp: createDatabaseProbe(prisma),
+  corsOrigin: config.corsOrigin,
+  ...(config.authRateLimit === undefined ? {} : { authRateLimit: config.authRateLimit }),
   apiRoutes: buildApiRoutes({ prisma, config, clock: systemClock }),
 });
 
