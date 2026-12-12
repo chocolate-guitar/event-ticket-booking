@@ -10,7 +10,10 @@ CREATE TABLE "events" (
     "seats_available" INTEGER NOT NULL,
     "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
-    CONSTRAINT "events_pkey" PRIMARY KEY ("id")
+    CONSTRAINT "events_pkey" PRIMARY KEY ("id"),
+    -- Hand-edited (Prisma's schema cannot express CHECK): the service refuses to oversell, and this
+    -- makes the database refuse it too, so a bug or a manual UPDATE cannot push seats below zero.
+    CONSTRAINT "events_seats_available_non_negative" CHECK ("seats_available" >= 0)
 );
 
 -- CreateIndex
