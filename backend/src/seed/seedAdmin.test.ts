@@ -65,4 +65,19 @@ describe('seedAdmin', () => {
   it('names both variables when both are missing', async () => {
     await expect(seedAdmin({}, users, hasher)).rejects.toThrow(/ADMIN_EMAIL.*ADMIN_PASSWORD/);
   });
+
+  it.each([
+    [
+      'a too-short ADMIN_PASSWORD',
+      { ...env, ADMIN_PASSWORD: 'short' },
+      /ADMIN_PASSWORD.*8 characters/,
+    ],
+    ['a malformed ADMIN_EMAIL', { ...env, ADMIN_EMAIL: 'not-an-email' }, /ADMIN_EMAIL.*email/i],
+  ])(
+    'applies the same rules as register: rejects %s and creates no user',
+    async (_label, badEnv, expected) => {
+      await expect(seedAdmin(badEnv, users, hasher)).rejects.toThrow(expected);
+      expect(await prisma.user.count()).toBe(0);
+    },
+  );
 });
