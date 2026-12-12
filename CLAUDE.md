@@ -25,23 +25,27 @@ prompts/    unedited AI chat exports (user supplies; never edit or summarise)
 README.md
 ```
 
-## Commands (planned; confirm and correct during Phase 0)
+## Commands
 
 ```bash
-docker compose up -d db              # start Postgres (dev + test databases)
+# repo root
+docker compose up -d db              # start Postgres (dev DB event_booking, test DB event_booking_test)
+                                     # published on host port 5433 (not 5432), so it cannot clash with a local Postgres
 
-# backend/
+# backend/  (copy .env.example to .env first; URLs use port 5433)
 npm run dev                          # start API with reload
-npm test                             # run Vitest once
+npm test                             # run Vitest once (runs prisma generate first)
 npm run test:watch                   # TDD loop
 npm run test:coverage                # coverage report
 npm run lint && npm run typecheck
-npx prisma migrate dev               # apply migrations
-npm run seed                         # create the admin from ADMIN_EMAIL / ADMIN_PASSWORD
+npx prisma migrate dev               # create/apply migrations on the dev database
+npm run seed                         # create the admin from ADMIN_EMAIL / ADMIN_PASSWORD (arrives in Phase 1)
 
 # frontend/
 npm run dev | npm test | npm run test:coverage | npm run build
 ```
+
+The Vitest scripts pass `--configLoader bundle` (it avoids a Vite warning about extensionless config imports). If you run `npx vitest` directly, add the same flag. Tests run against `event_booking_test` and refuse to start against any database whose name does not end in `_test`.
 
 ## TDD rules (non-negotiable)
 
