@@ -1,5 +1,6 @@
-import type { PrismaClient } from '../generated/prisma/client.js';
+import { Prisma, type PrismaClient } from '../generated/prisma/client.js';
 import type { Event } from './event.js';
+import { EventCodeAlreadyExistsError } from './errors.js';
 
 export type NewEvent = Omit<Event, 'id'>;
 
@@ -11,7 +12,15 @@ export interface EventRepository {
 export class PrismaEventRepository implements EventRepository {
   constructor(private readonly prisma: PrismaClient) {}
 
-  create(newEvent: NewEvent): Promise<Event> {
-    return this.prisma.event.create({ data: newEvent });
+  async create(newEvent: NewEvent): Promise<Event> {
+    try {
+      return await this.prisma.event.create({ data: newEvent });
+    } catch (error) {
+      // Relying on the unique index (not a read-then-write check) keeps this safe under concurrency.
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+        throw new EventCodeAlreadyExistsError(newEvent.code);
+      }
+      throw error;
+    }
   }
 }
