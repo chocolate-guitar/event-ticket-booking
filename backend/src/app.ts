@@ -1,3 +1,4 @@
+import cors from 'cors';
 import express, { type Express, type Router } from 'express';
 import helmet from 'helmet';
 import type { RateLimitConfig } from './config.js';
@@ -21,10 +22,14 @@ export interface ApiRoute {
 }
 
 /** Builds the Express app. It is a factory (not a singleton) so each test gets its own instance. */
-export function createApp({ isDatabaseUp, apiRoutes = [] }: AppDependencies): Express {
+export function createApp({ isDatabaseUp, apiRoutes = [], corsOrigin }: AppDependencies): Express {
   const app = express();
   // Security headers on every response (helmet also removes X-Powered-By).
   app.use(helmet());
+  // Before the routes, so a browser's preflight (OPTIONS) is answered without needing a token.
+  if (corsOrigin !== undefined) {
+    app.use(cors({ origin: corsOrigin }));
+  }
   app.use(express.json());
 
   app.get('/api/health', async (_req, res) => {
