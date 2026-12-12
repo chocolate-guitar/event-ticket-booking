@@ -160,4 +160,18 @@ describe('POST /api/events: duplicate codes', () => {
     expect(second.status).toBe(409);
     expect(await countEvents()).toBe(1);
   });
+
+  it('lets exactly one of several simultaneous creates with the same code win', async () => {
+    const attempts = Array.from({ length: 5 }, () =>
+      request(app)
+        .post('/api/events')
+        .set('Authorization', admin.authorization)
+        .send(validEventBody()),
+    );
+
+    const statuses = (await Promise.all(attempts)).map((response) => response.status).sort();
+
+    expect(statuses).toEqual([201, 409, 409, 409, 409]);
+    expect(await countEvents()).toBe(1);
+  });
 });
