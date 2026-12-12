@@ -125,3 +125,24 @@ describe('POST /api/events: authorisation', () => {
     expect(await countEvents()).toBe(0);
   });
 });
+
+describe('POST /api/events: duplicate codes', () => {
+  it('answers 409 for a code that already exists, and leaves the first event unchanged', async () => {
+    const first = await request(app)
+      .post('/api/events')
+      .set('Authorization', admin.authorization)
+      .send(validEventBody());
+
+    const second = await request(app)
+      .post('/api/events')
+      .set('Authorization', admin.authorization)
+      .send(validEventBody({ name: 'Another show', price: 5, seatsAvailable: 7 }));
+
+    expect(second.status).toBe(409);
+    expect(second.body.error.code).toBe('EVENT_CODE_ALREADY_EXISTS');
+    expect(second.body.error.message).toMatch(/CON-001/);
+    expect(await countEvents()).toBe(1);
+    const stored = await prisma.event.findUniqueOrThrow({ where: { id: first.body.id } });
+    expect(stored).toMatchObject({ name: 'Summer Concert', priceMinor: 1999, seatsAvailable: 100 });
+  });
+});
