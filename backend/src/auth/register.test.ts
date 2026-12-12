@@ -105,4 +105,25 @@ describe('POST /api/auth/register', () => {
 
     expect(response.status).toBe(201);
   });
+
+  it.each([
+    ['73 ASCII characters', 'a'.repeat(73)],
+    ['37 two-byte characters (74 bytes)', 'é'.repeat(37)],
+  ])('rejects a password of %s because bcrypt only reads 72 bytes', async (_label, password) => {
+    const response = await request(app)
+      .post('/api/auth/register')
+      .send({ ...validBody, password });
+
+    expect(response.status).toBe(400);
+    expect(response.body.error.message).toMatch(/password.*72/i);
+    expect(await prisma.user.count()).toBe(0);
+  });
+
+  it('accepts a password of exactly 72 bytes', async () => {
+    const response = await request(app)
+      .post('/api/auth/register')
+      .send({ ...validBody, password: 'a'.repeat(72) });
+
+    expect(response.status).toBe(201);
+  });
 });
