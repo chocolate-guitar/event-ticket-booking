@@ -339,3 +339,46 @@ describe('GET /api/events/search: venue filter', () => {
     expect(codes(response.body)).toEqual(['V-2']);
   });
 });
+
+describe('GET /api/events/search: category filter', () => {
+  beforeEach(async () => {
+    await createEventRow(prisma, { code: 'C-1', category: 'concert', startsAt: at(1_000) });
+    await createEventRow(prisma, { code: 'C-2', category: 'Concert', startsAt: at(2_000) });
+    await createEventRow(prisma, {
+      code: 'C-3',
+      category: 'concert hall tour',
+      startsAt: at(3_000),
+    });
+    await createEventRow(prisma, { code: 'C-4', category: 'theatre', startsAt: at(4_000) });
+  });
+
+  it('matches the whole category, ignoring case', async () => {
+    const response = await searchEvents({ category: 'CONCERT' });
+
+    expect(response.status).toBe(200);
+    expect(codes(response.body)).toEqual(['C-1', 'C-2']);
+    expect(response.body.total).toBe(2);
+  });
+
+  it('does not match part of a category: a prefix or a longer word is a different category', async () => {
+    const prefix = await searchEvents({ category: 'conc' });
+    const longer = await searchEvents({ category: 'concerts' });
+
+    expect(prefix.body.total).toBe(0);
+    expect(longer.body.total).toBe(0);
+  });
+
+  it('ignores spaces around the search text', async () => {
+    const response = await searchEvents({ category: '  theatre ' });
+
+    expect(codes(response.body)).toEqual(['C-4']);
+  });
+
+  it('does not match the name or venue text, only the category', async () => {
+    await createEventRow(prisma, { code: 'C-5', name: 'theatre', venue: 'theatre', category: 'x' });
+
+    const response = await searchEvents({ category: 'theatre' });
+
+    expect(codes(response.body)).toEqual(['C-4']);
+  });
+});
