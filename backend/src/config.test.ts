@@ -46,3 +46,17 @@ describe('loadConfig: other settings', () => {
     expect(config.databaseUrl).toBe('postgresql://u:p@db.internal:5432/custom');
   });
 });
+
+describe('loadConfig: CORS origin', () => {
+  const env = { JWT_SECRET: 'a'.repeat(32) };
+
+  it('allows the Vite dev server (http://localhost:5173) by default', () => {
+    expect(loadConfig(env)).toMatchObject({ corsOrigin: 'http://localhost:5173' });
+  });
+
+  it('reads the frontend origin from CORS_ORIGIN', () => {
+    const config = loadConfig({ ...env, CORS_ORIGIN: 'https://tickets.example.com' });
+
+    expect(config).toMatchObject({ corsOrigin: 'https://tickets.example.com' });
+  });
+});
