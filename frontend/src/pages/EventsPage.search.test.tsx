@@ -1,4 +1,4 @@
-import { fireEvent, screen } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { server } from '../test/server';
 import { apiError, page } from '../test/handlers';
@@ -62,7 +62,7 @@ describe('search and filter bar', () => {
     await user.type(screen.getByLabelText('Category'), 'Music');
 
     await screen.findByRole('heading', { name: 'Found It' });
-    await vi.waitFor(() => {
+    await waitFor(() => {
       expect(last(searches)?.get('venue')).toBe('Hall');
       expect(last(searches)?.get('category')).toBe('Music');
     });
@@ -76,7 +76,7 @@ describe('search and filter bar', () => {
     fireEvent.change(screen.getByLabelText('From date'), { target: { value: '2090-06-15' } });
     fireEvent.change(screen.getByLabelText('To date'), { target: { value: '2090-06-20' } });
 
-    await vi.waitFor(() => {
+    await waitFor(() => {
       expect(last(searches)?.get('dateFrom')).toBe('2090-06-14T18:30:00.000Z');
       expect(last(searches)?.get('dateTo')).toBe('2090-06-20T18:29:59.999Z');
     });
@@ -90,7 +90,7 @@ describe('search and filter bar', () => {
     await user.type(screen.getByLabelText('Min price (₹)'), '10');
     await user.type(screen.getByLabelText('Max price (₹)'), '25.5');
 
-    await vi.waitFor(() => {
+    await waitFor(() => {
       expect(last(searches)?.get('minPrice')).toBe('10');
       expect(last(searches)?.get('maxPrice')).toBe('25.5');
     });
@@ -111,7 +111,7 @@ describe('search and filter bar', () => {
 
     await user.type(screen.getByLabelText('Name'), 'x');
 
-    await vi.waitFor(() => expect(last(searches)?.get('page')).toBe('1'));
+    await waitFor(() => expect(last(searches)?.get('page')).toBe('1'));
   });
 
   it('shows the 400 message in plain words, one line per problem', async () => {

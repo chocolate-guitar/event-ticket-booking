@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { server } from '../test/server';
 import { apiError, page } from '../test/handlers';
@@ -313,7 +313,7 @@ describe('admin page: edit event', () => {
 
     await user.click(within(dialog).getByRole('button', { name: /save changes/i }));
 
-    await vi.waitFor(() => expect(body).toEqual({ name: 'Rock Night II' }));
+    await waitFor(() => expect(body).toEqual({ name: 'Rock Night II' }));
     expect(screen.getByRole('status')).toHaveTextContent(/event updated/i);
   });
 
@@ -334,7 +334,7 @@ describe('admin page: edit event', () => {
 
     await user.click(within(dialog).getByRole('button', { name: /save changes/i }));
 
-    await vi.waitFor(() => expect(body).toEqual({ startsAt: '2090-07-01T04:45:00.000Z' }));
+    await waitFor(() => expect(body).toEqual({ startsAt: '2090-07-01T04:45:00.000Z' }));
   });
 
   it('says so, and sends nothing, when nothing was changed', async () => {

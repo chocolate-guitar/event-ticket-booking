@@ -37,6 +37,12 @@ describe('register form', () => {
   });
 
   it('asks for a password of at least 8 characters, but accepts exactly 8', async () => {
+    // Exactly 8 characters passes validation, so the form is sent; the server's answer ends the test.
+    server.use(
+      http.post(`${API}/api/auth/register`, () =>
+        apiError(409, 'EMAIL_ALREADY_REGISTERED', 'Email is already registered'),
+      ),
+    );
     const { user } = renderApp('/register');
 
     await fill(user, { name: 'Alice', email: 'alice@example.com', password: 'short77' });
@@ -44,6 +50,7 @@ describe('register form', () => {
 
     await user.type(screen.getByLabelText('Password'), '8');
     await user.click(screen.getByRole('button', { name: /create account/i }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Email is already registered');
     expect(screen.queryByText('Password must be at least 8 characters')).not.toBeInTheDocument();
   });
 

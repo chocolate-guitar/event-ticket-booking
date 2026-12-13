@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { server } from '../test/server';
 import { apiError, page } from '../test/handlers';
@@ -179,7 +179,7 @@ describe('booking modal', () => {
 
       await user.click(within(dialog).getByRole('button', { name: /confirm booking/i }));
 
-      await vi.waitFor(() => expect(within(dialog).getByLabelText('Tickets')).toHaveValue(2));
+      await waitFor(() => expect(within(dialog).getByLabelText('Tickets')).toHaveValue(2));
       expect(within(dialog).getByLabelText('Tickets')).toHaveAttribute('max', '2');
       expect(within(dialog).getByRole('button', { name: /increase tickets/i })).toBeDisabled();
       expect(within(dialog).getByText('2 seats left')).toBeInTheDocument();
@@ -245,7 +245,7 @@ describe('booking modal', () => {
 
     expect(await within(dialog).findByRole('button', { name: /booking…/i })).toBeDisabled();
     release();
-    await vi.waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 
   it('closes with Cancel and with Escape, and focus returns to the Book button', async () => {

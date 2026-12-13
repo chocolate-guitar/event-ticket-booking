@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { apiRequest } from './api/client';
 import { STORAGE_KEY } from './auth/storage';
@@ -92,7 +92,10 @@ describe('401 from the API', () => {
       expect(screen.getByRole('heading', { name: /my bookings/i })).toBeInTheDocument(),
     );
 
-    await apiRequest('/api/events').catch(() => {});
+    // The request is made outside the UI, and the 401 it gets changes state: that must happen in act.
+    await act(async () => {
+      await apiRequest('/api/events').catch(() => {});
+    });
 
     expect(await screen.findByRole('heading', { name: /log in/i })).toBeInTheDocument();
     expect(screen.getByRole('status')).toHaveTextContent(/session has expired/i);
@@ -102,13 +105,13 @@ describe('401 from the API', () => {
 
 describe('page titles (a screen reader announces them when the page changes)', () => {
   it.each([
-    ['/login', undefined, 'Log in · Box Office'],
-    ['/register', undefined, 'Create an account · Box Office'],
-    ['/bookings', alice, 'My bookings · Box Office'],
-    ['/admin', boss, 'Manage events · Box Office'],
-    ['/nope', alice, 'Page not found · Box Office'],
-  ])('%s has the title "%s"', async (route, user, title) => {
-    renderApp(route, user);
+    { route: '/login', who: undefined, title: 'Log in · Box Office' },
+    { route: '/register', who: undefined, title: 'Create an account · Box Office' },
+    { route: '/bookings', who: alice, title: 'My bookings · Box Office' },
+    { route: '/admin', who: boss, title: 'Manage events · Box Office' },
+    { route: '/nope', who: alice, title: 'Page not found · Box Office' },
+  ])('$route has the title "$title"', async ({ route, who, title }) => {
+    renderApp(route, who);
 
     await waitFor(() => expect(document.title).toBe(title));
   });
