@@ -46,3 +46,8 @@ export function isoToLocalInput(iso: string): string {
 export function hasStarted(startsAt: string, now: Date): boolean {
   return new Date(startsAt).getTime() <= now.getTime();
 }
+
+// Stub: the real function arrives in the green commit.
+export function totalPrice(_price: number, _tickets: number): number {
+  return 0;
+}

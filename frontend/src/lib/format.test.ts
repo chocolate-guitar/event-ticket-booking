@@ -6,6 +6,7 @@ import {
   isoToLocalInput,
   localInputToIso,
   startOfLocalDayIso,
+  totalPrice,
 } from './format';
 
 // vite.config.ts pins TZ to Asia/Kolkata (UTC+05:30, no daylight saving), so the expected
@@ -62,5 +63,17 @@ describe('hasStarted (decision 1c: startsAt <= now counts as started)', () => {
 
   it('is true after the start', () => {
     expect(hasStarted(startsAt, new Date(at + 1))).toBe(true);
+  });
+});
+
+describe('totalPrice', () => {
+  it('multiplies in whole cents, so floating point cannot leak into the total', () => {
+    expect(totalPrice(19.99, 3)).toBe(59.97);
+    // 0.29 * 3 is 0.8699999999999999 in plain floating point.
+    expect(totalPrice(0.29, 3)).toBe(0.87);
+  });
+
+  it('is 0 for a free event', () => {
+    expect(totalPrice(0, 5)).toBe(0);
   });
 });
