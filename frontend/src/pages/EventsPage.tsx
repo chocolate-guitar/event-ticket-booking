@@ -1,8 +1,11 @@
 import { useCallback, useState } from 'react';
 import { fetchEvents } from '../api/events';
+import type { EventDto } from '../api/types';
+import { BookModal } from '../components/BookModal';
 import { EventCard } from '../components/EventCard';
 import { Pagination } from '../components/Pagination';
 import { SearchBar } from '../components/SearchBar';
+import { useToast } from '../components/Toast';
 import { EmptyState, Skeleton } from '../components/ui';
 import { SEARCH_DEBOUNCE_MS } from '../config';
 import { describeApiError } from '../lib/errors';
@@ -11,6 +14,8 @@ import { useApiData } from '../lib/useApiData';
 import { useDebouncedValue } from '../lib/useDebouncedValue';
 
 export function EventsPage() {
+  const toast = useToast();
+  const [bookingFor, setBookingFor] = useState<EventDto | null>(null);
   // What is in the boxes now, and what the search uses once typing has paused.
   const [draft, setDraft] = useState<SearchFilters>(NO_FILTERS);
   const filters = useDebouncedValue(draft, SEARCH_DEBOUNCE_MS);
@@ -61,7 +66,7 @@ export function EventsPage() {
           <>
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {data.data.map((event) => (
-                <EventCard key={event.id} event={event} />
+                <EventCard key={event.id} event={event} onBook={setBookingFor} />
               ))}
             </div>
             <Pagination
@@ -72,6 +77,20 @@ export function EventsPage() {
             />
           </>
         ))}
+      {bookingFor && (
+        <BookModal
+          event={bookingFor}
+          onClose={() => setBookingFor(null)}
+          onStale={refresh}
+          onBooked={(tickets) => {
+            toast.push(
+              `Booked ${tickets} ${tickets === 1 ? 'ticket' : 'tickets'} for ${bookingFor.name}`,
+            );
+            setBookingFor(null);
+            refresh();
+          }}
+        />
+      )}
     </>
   );
 }

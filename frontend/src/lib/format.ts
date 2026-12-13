@@ -47,7 +47,10 @@ export function hasStarted(startsAt: string, now: Date): boolean {
   return new Date(startsAt).getTime() <= now.getTime();
 }
 
-// Stub: the real function arrives in the green commit.
-export function totalPrice(_price: number, _tickets: number): number {
-  return 0;
+/**
+ * Price times tickets, worked out in whole cents like the server does (decision 7), so floating point
+ * never shows up in the total. The API price has at most two decimals, so rounding to cents is exact.
+ */
+export function totalPrice(price: number, tickets: number): number {
+  return (Math.round(price * 100) * tickets) / 100;
 }
