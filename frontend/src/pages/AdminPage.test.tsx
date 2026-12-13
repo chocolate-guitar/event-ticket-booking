@@ -24,7 +24,7 @@ async function fillCreate(user: ReturnType<typeof renderApp>['user'], dialog: HT
   fireEvent.change(within(dialog).getByLabelText('Starts at'), {
     target: { value: '2090-06-15T19:00' },
   });
-  await user.type(within(dialog).getByLabelText('Price'), '19.99');
+  await user.type(within(dialog).getByLabelText('Price (₹)'), '19.99');
   await user.type(within(dialog).getByLabelText('Seats'), '50');
 }
 
@@ -73,8 +73,8 @@ describe('admin page: create event', () => {
     const { user } = renderApp('/admin', boss);
     const dialog = await openCreate(user);
     await fillCreate(user, dialog);
-    await user.clear(within(dialog).getByLabelText('Price'));
-    await user.type(within(dialog).getByLabelText('Price'), price);
+    await user.clear(within(dialog).getByLabelText('Price (₹)'));
+    await user.type(within(dialog).getByLabelText('Price (₹)'), price);
 
     await user.click(within(dialog).getByRole('button', { name: /^create event$/i }));
 
@@ -184,7 +184,7 @@ describe('admin page: edit event', () => {
     expect(within(dialog).getByLabelText('Code')).toHaveValue('ROCK-1');
     expect(within(dialog).getByLabelText('Name')).toHaveValue('Rock Night');
     expect(within(dialog).getByLabelText('Starts at')).toHaveValue('2090-06-15T20:00');
-    expect(within(dialog).getByLabelText('Price')).toHaveValue('19.99');
+    expect(within(dialog).getByLabelText('Price (₹)')).toHaveValue('19.99');
     expect(within(dialog).queryByLabelText('Seats')).not.toBeInTheDocument();
   });
 

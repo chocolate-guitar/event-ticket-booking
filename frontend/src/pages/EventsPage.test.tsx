@@ -35,11 +35,11 @@ describe('events dashboard', () => {
     expect(within(card).getByText('Grand Hall')).toBeInTheDocument();
     expect(within(card).getByText('Music')).toBeInTheDocument();
     expect(within(card).getByText(formatDateTime('2090-06-15T14:30:00.000Z'))).toBeInTheDocument();
-    expect(within(card).getByText('$19.99')).toBeInTheDocument();
+    expect(within(card).getByText('₹19.99')).toBeInTheDocument();
     expect(within(card).getByText('12 seats left')).toBeInTheDocument();
   });
 
-  it('says "1 seat left" in the singular and shows a free event as $0.00', async () => {
+  it('says "1 seat left" in the singular and shows a free event as ₹0.00', async () => {
     server.use(
       http.get(`${API}/api/events`, () =>
         HttpResponse.json(page([makeEvent({ seatsAvailable: 1, price: 0 })])),
@@ -48,7 +48,7 @@ describe('events dashboard', () => {
     renderApp('/', alice);
 
     expect(await screen.findByText('1 seat left')).toBeInTheDocument();
-    expect(screen.getByText('$0.00')).toBeInTheDocument();
+    expect(screen.getByText('₹0.00')).toBeInTheDocument();
   });
 
   it('shows an empty state when there are no upcoming events', async () => {

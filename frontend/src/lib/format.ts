@@ -54,3 +54,8 @@ export function hasStarted(startsAt: string, now: Date): boolean {
 export function totalPrice(price: number, tickets: number): number {
   return (Math.round(price * 100) * tickets) / 100;
 }
+
+/** The symbol of the configured currency. */
+export function currencySymbol(): string {
+  return '';
+}

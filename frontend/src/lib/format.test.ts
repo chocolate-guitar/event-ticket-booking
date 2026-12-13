@@ -1,6 +1,7 @@
 import {
   endOfLocalDayIso,
   formatDateTime,
+  currencySymbol,
   formatPrice,
   hasStarted,
   isoToLocalInput,
@@ -33,11 +34,22 @@ describe('datetime-local conversion', () => {
 
 describe('formatPrice', () => {
   it('formats with two decimals and a currency symbol', () => {
-    expect(formatPrice(19.99)).toBe('$19.99');
+    expect(formatPrice(19.99)).toBe('₹19.99');
   });
 
-  it('shows a free event as $0.00', () => {
-    expect(formatPrice(0)).toBe('$0.00');
+  it('shows a free event as ₹0.00', () => {
+    expect(formatPrice(0)).toBe('₹0.00');
+  });
+
+  it('shows rupees the Indian way by default: ₹499.00 and lakh grouping', () => {
+    expect(formatPrice(499)).toBe('₹499.00');
+    expect(formatPrice(100000)).toBe('₹1,00,000.00');
+  });
+});
+
+describe('currencySymbol', () => {
+  it('is the symbol of the configured currency, for the input labels', () => {
+    expect(currencySymbol()).toBe('₹');
   });
 });
 

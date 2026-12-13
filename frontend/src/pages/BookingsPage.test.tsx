@@ -37,8 +37,8 @@ describe('my bookings page', () => {
     expect(within(card).getByText('Grand Hall')).toBeInTheDocument();
     expect(within(card).getByText(formatDateTime('2090-06-15T14:30:00.000Z'))).toBeInTheDocument();
     expect(within(card).getByText('2 tickets')).toBeInTheDocument();
-    expect(within(card).getByText('$19.99 each')).toBeInTheDocument();
-    expect(within(card).getByText('Total $39.98')).toBeInTheDocument();
+    expect(within(card).getByText('₹19.99 each')).toBeInTheDocument();
+    expect(within(card).getByText('Total ₹39.98')).toBeInTheDocument();
     expect(within(card).getByText('Confirmed')).toBeInTheDocument();
     expect(
       within(card).getByText(`Booked ${formatDateTime('2090-01-02T09:15:00.000Z')}`),

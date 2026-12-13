@@ -51,7 +51,7 @@ describe('booking modal', () => {
     const dialog = await openModal(user);
 
     expect(within(dialog).getByLabelText('Tickets')).toHaveValue(1);
-    expect(within(dialog).getByText('Total: $19.99')).toBeInTheDocument();
+    expect(within(dialog).getByText('Total: ₹19.99')).toBeInTheDocument();
   });
 
   it('steps the ticket count up and down and updates the total', async () => {
@@ -63,10 +63,10 @@ describe('booking modal', () => {
     await user.click(within(dialog).getByRole('button', { name: /increase tickets/i }));
 
     expect(within(dialog).getByLabelText('Tickets')).toHaveValue(3);
-    expect(within(dialog).getByText('Total: $59.97')).toBeInTheDocument();
+    expect(within(dialog).getByText('Total: ₹59.97')).toBeInTheDocument();
 
     await user.click(within(dialog).getByRole('button', { name: /decrease tickets/i }));
-    expect(within(dialog).getByText('Total: $39.98')).toBeInTheDocument();
+    expect(within(dialog).getByText('Total: ₹39.98')).toBeInTheDocument();
   });
 
   it('cannot step below 1 or above the seats left', async () => {
@@ -183,7 +183,7 @@ describe('booking modal', () => {
       expect(within(dialog).getByLabelText('Tickets')).toHaveAttribute('max', '2');
       expect(within(dialog).getByRole('button', { name: /increase tickets/i })).toBeDisabled();
       expect(within(dialog).getByText('2 seats left')).toBeInTheDocument();
-      expect(within(dialog).getByText('Total: $39.98')).toBeInTheDocument();
+      expect(within(dialog).getByText('Total: ₹39.98')).toBeInTheDocument();
       expect(within(dialog).getByRole('alert')).toHaveTextContent('Only 2 seats left');
     });
 

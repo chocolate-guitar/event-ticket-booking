@@ -34,8 +34,8 @@ describe('search and filter bar', () => {
       'Category',
       'From date',
       'To date',
-      'Min price',
-      'Max price',
+      'Min price (₹)',
+      'Max price (₹)',
     ]) {
       expect(screen.getByLabelText(label)).toBeInTheDocument();
     }
@@ -87,8 +87,8 @@ describe('search and filter bar', () => {
     const { user } = renderApp('/', alice);
     await screen.findByRole('heading', { name: 'Rock Night' });
 
-    await user.type(screen.getByLabelText('Min price'), '10');
-    await user.type(screen.getByLabelText('Max price'), '25.5');
+    await user.type(screen.getByLabelText('Min price (₹)'), '10');
+    await user.type(screen.getByLabelText('Max price (₹)'), '25.5');
 
     await vi.waitFor(() => {
       expect(last(searches)?.get('minPrice')).toBe('10');
@@ -121,7 +121,7 @@ describe('search and filter bar', () => {
     const { user } = renderApp('/', alice);
     await screen.findByRole('heading', { name: 'Rock Night' });
 
-    await user.type(screen.getByLabelText('Min price'), '50');
+    await user.type(screen.getByLabelText('Min price (₹)'), '50');
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Min price: must not be greater than max price',
