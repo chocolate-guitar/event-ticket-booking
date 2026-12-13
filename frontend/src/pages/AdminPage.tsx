@@ -5,9 +5,10 @@ import type { EventDto } from '../api/types';
 import { AddSeatsModal } from '../components/AddSeatsModal';
 import { DeleteEventDialog } from '../components/DeleteEventDialog';
 import { EventFormModal } from '../components/EventFormModal';
+import { LoadError } from '../components/LoadError';
 import { Pagination } from '../components/Pagination';
 import { useToast } from '../components/Toast';
-import { EmptyState, ErrorMessage, Skeleton } from '../components/ui';
+import { EmptyState, Skeleton } from '../components/ui';
 import { formatDateTime, formatPrice } from '../lib/format';
 import { NO_FILTERS } from '../lib/filters';
 import { useApiData } from '../lib/useApiData';
@@ -52,14 +53,7 @@ export function AdminPage() {
           ))}
         </div>
       )}
-      {error && (
-        <div className="flex flex-wrap items-center gap-3">
-          <ErrorMessage>{error.message}</ErrorMessage>
-          <button type="button" className="btn btn-secondary" onClick={refresh}>
-            Retry
-          </button>
-        </div>
-      )}
+      {error && <LoadError message={error.message} onRetry={refresh} />}
       {data &&
         (data.data.length === 0 ? (
           <EmptyState title="No upcoming events">Create the first one.</EmptyState>
