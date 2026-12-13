@@ -1,3 +1,4 @@
+import { usePageTitle } from '../lib/usePageTitle';
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
@@ -6,6 +7,7 @@ import { ErrorMessage } from '../components/ui';
 import { validateRegister } from '../lib/validation';
 
 export function RegisterPage() {
+  usePageTitle('Create an account');
   const { register } = useAuth();
   const [values, setValues] = useState({ name: '', email: '', password: '' });
   const [errors, setErrors] = useState<ReturnType<typeof validateRegister>>({});

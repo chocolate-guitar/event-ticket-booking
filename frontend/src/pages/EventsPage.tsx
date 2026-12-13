@@ -1,3 +1,4 @@
+import { usePageTitle } from '../lib/usePageTitle';
 import { useCallback, useState } from 'react';
 import { fetchEvents } from '../api/events';
 import type { EventDto } from '../api/types';
@@ -14,6 +15,7 @@ import { useApiData } from '../lib/useApiData';
 import { useDebouncedValue } from '../lib/useDebouncedValue';
 
 export function EventsPage() {
+  usePageTitle('Events');
   const toast = useToast();
   const [bookingFor, setBookingFor] = useState<EventDto | null>(null);
   // What is in the boxes now, and what the search uses once typing has paused.

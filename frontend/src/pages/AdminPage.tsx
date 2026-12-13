@@ -1,3 +1,4 @@
+import { usePageTitle } from '../lib/usePageTitle';
 import { useCallback, useState } from 'react';
 import { fetchEvents } from '../api/events';
 import type { EventDto } from '../api/types';
@@ -14,6 +15,7 @@ import { useApiData } from '../lib/useApiData';
 type Dialog = { kind: 'create' } | { kind: 'edit' | 'seats' | 'delete'; event: EventDto } | null;
 
 export function AdminPage() {
+  usePageTitle('Manage events');
   const toast = useToast();
   const [pageNumber, setPageNumber] = useState(1);
   const [dialog, setDialog] = useState<Dialog>(null);

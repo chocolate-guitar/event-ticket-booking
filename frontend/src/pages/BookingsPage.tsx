@@ -1,3 +1,4 @@
+import { usePageTitle } from '../lib/usePageTitle';
 import { useCallback, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { listMyBookings } from '../api/bookings';
@@ -10,6 +11,7 @@ import { EmptyState, ErrorMessage, Skeleton } from '../components/ui';
 import { useApiData } from '../lib/useApiData';
 
 export function BookingsPage() {
+  usePageTitle('My bookings');
   const toast = useToast();
   const [pageNumber, setPageNumber] = useState(1);
   const [cancelling, setCancelling] = useState<MyBookingDto | null>(null);

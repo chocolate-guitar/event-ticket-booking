@@ -1,3 +1,4 @@
+import { usePageTitle } from '../lib/usePageTitle';
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
@@ -6,6 +7,7 @@ import { ErrorMessage } from '../components/ui';
 import { validateLogin } from '../lib/validation';
 
 export function LoginPage() {
+  usePageTitle('Log in');
   const { login } = useAuth();
   const [values, setValues] = useState({ email: '', password: '' });
   const [errors, setErrors] = useState<ReturnType<typeof validateLogin>>({});
