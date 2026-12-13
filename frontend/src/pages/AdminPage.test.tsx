@@ -170,6 +170,54 @@ describe('admin page: create event', () => {
   });
 });
 
+describe('admin page: start time picker', () => {
+  // Only Date is faked, so MSW and user-event keep their real timers. Asia/Kolkata is UTC+05:30.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2030-03-10T13:30:45.000Z'));
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it('greys out the past in the create form: min is the current local time', async () => {
+    mockList();
+    const { user } = renderApp('/admin', boss);
+    const dialog = await openCreate(user);
+
+    expect(within(dialog).getByLabelText('Starts at')).toHaveAttribute('min', '2030-03-10T19:00');
+  });
+
+  it('does the same in the edit form', async () => {
+    mockList();
+    const { user } = renderApp('/admin', boss);
+    await user.click(await screen.findByRole('button', { name: 'Edit Rock Night' }));
+    const dialog = screen.getByRole('dialog', { name: /edit rock night/i });
+
+    expect(within(dialog).getByLabelText('Starts at')).toHaveAttribute('min', '2030-03-10T19:00');
+  });
+
+  it('still sends a past time to the server, which owns the rule', async () => {
+    mockList();
+    let body: { startsAt?: string } = {};
+    server.use(
+      http.post(`${API}/api/events`, async ({ request }) => {
+        body = (await request.json()) as { startsAt?: string };
+        return apiError(400, 'EVENT_IN_THE_PAST', 'startsAt: must be in the future');
+      }),
+    );
+    const { user } = renderApp('/admin', boss);
+    const dialog = await openCreate(user);
+    await fillCreate(user, dialog);
+    fireEvent.change(within(dialog).getByLabelText('Starts at'), {
+      target: { value: '2020-01-01T10:00' },
+    });
+
+    await user.click(within(dialog).getByRole('button', { name: /^create event$/i }));
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('must be in the future');
+    expect(body.startsAt).toBe('2020-01-01T04:30:00.000Z');
+  });
+});
+
 describe('admin page: edit event', () => {
   async function openEdit(user: ReturnType<typeof renderApp>['user']) {
     await user.click(await screen.findByRole('button', { name: 'Edit Rock Night' }));
