@@ -1,6 +1,12 @@
 import type { Clock } from '../shared/clock.js';
 import type { Pagination } from '../shared/pagination.js';
-import { EventHasBookingsError, EventInThePastError, EventNotFoundError } from './errors.js';
+import {
+  EventHasBookingsError,
+  EventInThePastError,
+  EventNotFoundError,
+  EventTooFarAheadError,
+} from './errors.js';
+import { MAX_LEAD_TIME_MS } from './limits.js';
 import { toPublicEvent, type PublicEvent } from './event.js';
 import type { EventRepository } from './eventRepository.js';
 import type { CreateEventInput, SearchEventsInput, UpdateEventInput } from './eventSchemas.js';
@@ -26,10 +32,11 @@ export class EventService {
    * @param input the validated event details, with the price already in minor units
    * @returns the stored event, with a decimal price and an ISO start time
    * @throws EventInThePastError when the start time is not strictly after now (decision 1c)
+   * @throws EventTooFarAheadError when the start time is more than 730 days after now (decision 29)
    * @throws EventCodeAlreadyExistsError when the code is taken (raised by the repository)
    */
   async create(input: CreateEventInput): Promise<PublicEvent> {
-    this.assertInTheFuture(input.startsAt);
+    this.assertStartsInTheAllowedWindow(input.startsAt);
     return toPublicEvent(await this.events.create(input));
   }
 
@@ -131,10 +138,24 @@ export class EventService {
     }
   }
 
-  /** An event that starts at this very instant counts as started, so equal to now is refused too. */
   private assertInTheFuture(startsAt: Date): void {
     if (startsAt.getTime() <= this.clock.now().getTime()) {
       throw new EventInThePastError();
+    }
+  }
+
+  /**
+   * A start time must be after now (decision 1c) and at most the maximum lead time after it
+   * (decision 29). One Clock reading serves both bounds. An event that starts at this very instant
+   * counts as started, so equal to now is refused; exactly at the limit is allowed.
+   */
+  private assertStartsInTheAllowedWindow(startsAt: Date): void {
+    const now = this.clock.now().getTime();
+    if (startsAt.getTime() <= now) {
+      throw new EventInThePastError();
+    }
+    if (startsAt.getTime() - now > MAX_LEAD_TIME_MS) {
+      throw new EventTooFarAheadError();
     }
   }
 }

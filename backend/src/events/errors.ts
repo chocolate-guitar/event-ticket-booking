@@ -1,4 +1,5 @@
 import { AppError } from '../shared/errors.js';
+import { MAX_LEAD_TIME_DAYS } from './limits.js';
 
 /** 409: another event already uses this code (codes are compared after normalisation). */
 export class EventCodeAlreadyExistsError extends AppError {
@@ -11,6 +12,17 @@ export class EventCodeAlreadyExistsError extends AppError {
 export class EventInThePastError extends AppError {
   constructor() {
     super(400, 'EVENT_IN_THE_PAST', 'An event must start in the future');
+  }
+}
+
+/** 400: an event cannot start further ahead than the maximum lead time (decision 29). */
+export class EventTooFarAheadError extends AppError {
+  constructor() {
+    super(
+      400,
+      'EVENT_TOO_FAR_AHEAD',
+      `An event can start at most ${MAX_LEAD_TIME_DAYS} days from now`,
+    );
   }
 }
 
