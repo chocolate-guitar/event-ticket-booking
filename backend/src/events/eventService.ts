@@ -85,6 +85,7 @@ export class EventService {
    * @returns the event after the change, in its public form
    * @throws EventNotFoundError when no event has this id
    * @throws EventInThePastError when the start time is changed to now or earlier (decisions 1c, 5)
+   * @throws EventTooFarAheadError when a changed start time is more than 730 days after now (decision 29)
    */
   async update(id: string, input: UpdateEventInput): Promise<PublicEvent> {
     if (input.startsAt !== undefined) {
@@ -93,9 +94,10 @@ export class EventService {
         throw new EventNotFoundError();
       }
       // Only a changed start time must be in the future: an event that has already started can still
-      // have its name or price corrected, and resending its own start time is not a change.
+      // have its name or price corrected, and resending its own start time is not a change. The same
+      // goes for an event already beyond the lead time limit.
       if (input.startsAt.getTime() !== current.startsAt.getTime()) {
-        this.assertInTheFuture(input.startsAt);
+        this.assertStartsInTheAllowedWindow(input.startsAt);
       }
     }
     const updated = await this.events.update(id, input);
@@ -135,12 +137,6 @@ export class EventService {
     }
     if (!(await this.events.delete(id))) {
       throw new EventNotFoundError();
-    }
-  }
-
-  private assertInTheFuture(startsAt: Date): void {
-    if (startsAt.getTime() <= this.clock.now().getTime()) {
-      throw new EventInThePastError();
     }
   }
 
