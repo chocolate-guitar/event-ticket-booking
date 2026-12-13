@@ -424,7 +424,24 @@ describe('admin page: delete event', () => {
 
     await user.click(within(dialog).getByRole('button', { name: /yes, delete event/i }));
 
-    expect(await within(dialog).findByRole('alert')).toHaveTextContent('has bookings');
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      "This event has bookings, including cancelled ones, so it can't be deleted. Its history is kept.",
+    );
     expect(screen.getByRole('heading', { name: 'Rock Night' })).toBeInTheDocument();
+  });
+
+  it("shows the server's own message for any other failure", async () => {
+    mockList();
+    server.use(
+      http.delete(`${API}/api/events/${rock.id}`, () =>
+        apiError(404, 'EVENT_NOT_FOUND', 'Event not found'),
+      ),
+    );
+    const { user } = renderApp('/admin', boss);
+    const dialog = await openDelete(user);
+
+    await user.click(within(dialog).getByRole('button', { name: /yes, delete event/i }));
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Event not found');
   });
 });
