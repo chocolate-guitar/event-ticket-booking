@@ -1,10 +1,10 @@
-import { CURRENCY } from '../config';
+import { CURRENCY, LOCALE } from '../config';
 
 const pad = (n: number, width = 2) => String(n).padStart(width, '0');
 
 /** The one price formatter: the API sends decimals, the screen shows currency. */
 export function formatPrice(amount: number): string {
-  return new Intl.NumberFormat(undefined, { style: 'currency', currency: CURRENCY }).format(amount);
+  return new Intl.NumberFormat(LOCALE, { style: 'currency', currency: CURRENCY }).format(amount);
 }
 
 /** Date and time in the user's own locale and timezone. */
@@ -57,5 +57,9 @@ export function totalPrice(price: number, tickets: number): number {
 
 /** The symbol of the configured currency. */
 export function currencySymbol(): string {
-  return '';
+  const parts = new Intl.NumberFormat(LOCALE, {
+    style: 'currency',
+    currency: CURRENCY,
+  }).formatToParts(0);
+  return parts.find((part) => part.type === 'currency')?.value ?? CURRENCY;
 }

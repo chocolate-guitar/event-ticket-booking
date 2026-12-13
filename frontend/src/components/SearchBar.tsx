@@ -1,4 +1,5 @@
 import { hasActiveFilters, type SearchFilters } from '../lib/filters';
+import { currencySymbol } from '../lib/format';
 import { FormField } from './FormField';
 
 interface Props {
@@ -27,13 +28,13 @@ export function SearchBar({ filters, onChange, onClear }: Props) {
         <FormField label="From date" type="date" {...field('dateFrom')} />
         <FormField label="To date" type="date" {...field('dateTo')} />
         <FormField
-          label="Min price"
+          label={`Min price (${currencySymbol()})`}
           inputMode="decimal"
           placeholder="0.00"
           {...field('minPrice')}
         />
         <FormField
-          label="Max price"
+          label={`Max price (${currencySymbol()})`}
           inputMode="decimal"
           placeholder="0.00"
           {...field('maxPrice')}
