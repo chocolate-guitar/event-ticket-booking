@@ -1,3 +1,3 @@
 export function AdminPage() {
-  return null;
+  return <h1 className="page-title">Manage events</h1>;
 }

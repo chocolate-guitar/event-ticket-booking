@@ -1,3 +1,3 @@
 export function LoginPage() {
-  return null;
+  return <h1 className="page-title">Log in</h1>;
 }

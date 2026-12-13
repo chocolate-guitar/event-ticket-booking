@@ -1,3 +1,3 @@
 export function RegisterPage() {
-  return null;
+  return <h1 className="page-title">Create an account</h1>;
 }

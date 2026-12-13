@@ -1,3 +1,3 @@
 export function EventsPage() {
-  return null;
+  return <h1 className="page-title">Events</h1>;
 }
