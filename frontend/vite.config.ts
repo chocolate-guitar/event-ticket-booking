@@ -3,6 +3,9 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 
+// Fixed zone for the tests, so date maths is exact on every machine (no daylight saving).
+process.env.TZ = 'Asia/Kolkata';
+
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   server: {
