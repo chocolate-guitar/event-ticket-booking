@@ -120,8 +120,17 @@ export class PrismaEventRepository implements EventRepository {
     return { events, total };
   }
 
-  async listAll(_pagination: Pagination): Promise<{ events: Event[]; total: number }> {
-    return { events: [], total: 0 };
+  async listAll({ limit, offset }: Pagination): Promise<{ events: Event[]; total: number }> {
+    const [events, total] = await this.prisma.$transaction([
+      this.prisma.event.findMany({
+        // Latest first, and by code on a tie, so the order is total and pages are stable.
+        orderBy: [{ startsAt: 'desc' }, { code: 'asc' }],
+        skip: offset,
+        take: limit,
+      }),
+      this.prisma.event.count(),
+    ]);
+    return { events, total };
   }
 
   findById(id: string): Promise<Event | null> {

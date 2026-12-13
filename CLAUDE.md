@@ -125,9 +125,9 @@ The Vitest scripts pass `--configLoader bundle` (it avoids a Vite warning about 
 
    | Code | Meaning | Cases |
    |---|---|---|
-   | 400 | Malformed input | tickets of 1.5, a string, missing, zero or negative; invalid pagination; more than 2 decimal places or a negative price; past date on event create/update; `seats` or `seatsAvailable` in a PUT body; search with `dateFrom` > `dateTo` or `minPrice` > `maxPrice`; invalid email/password |
+   | 400 | Malformed input | tickets of 1.5, a string, missing, zero or negative; invalid pagination or `includePast`; more than 2 decimal places or a negative price; past date on event create/update; `seats` or `seatsAvailable` in a PUT body; search with `dateFrom` > `dateTo` or `minPrice` > `maxPrice`; invalid email/password |
    | 401 | Not authenticated | missing, invalid or expired token on any protected route, including `GET /api/events` and `GET /api/events/search`; wrong credentials |
-   | 403 | Not allowed | non-admin on admin routes; cancelling someone else's booking |
+   | 403 | Not allowed | non-admin on admin routes, including `GET /api/events?includePast=true`; cancelling someone else's booking |
    | 404 | Not found | unknown event or booking |
    | 409 | Conflict | duplicate event code; duplicate email on register; cancelling twice; deleting an event that has bookings |
    | 422 | Business-rule violation | more tickets than seats left (including sold out); booking a past event; cancelling after the event has started |
@@ -210,6 +210,8 @@ The Vitest scripts pass `--configLoader bundle` (it avoids a Vite warning about 
 26. **Currency and locale (frontend).** Prices are shown in Indian rupees: `Intl.NumberFormat` with the locale from `VITE_LOCALE` (default `en-IN`) and the currency from `VITE_CURRENCY` (default `INR`), for example `₹499.00` and `₹1,00,000.00`. The API is unchanged: it sends and receives plain decimals, never a symbol or a currency code, and the frontend never puts a symbol in an input. The price inputs are labelled with the symbol of the configured currency, "Price (₹)", "Min price (₹)", "Max price (₹)". Iowan Old Style and Palatino, the display serif on a Mac, have no ₹ glyph (checked in their cmap tables), so `index.css` declares a `Rupee Serif` face for U+20B9 only, taken from Georgia (or another serif that has it), first in the display font stack.
 
 27. **A cancelled booking still blocks deleting an event (intentional).** Decision 11 counts bookings of any status, confirmed or cancelled, and this is deliberate: a booking row is history (who bought what, at which price, and who cancelled), and the `Booking -> Event` relation is `Restrict` so that history can never be orphaned or deleted by accident. It is not a bug to "fix" by ignoring cancelled bookings. The admin page says so on a 409: "This event has bookings, including cancelled ones, so it can't be deleted. Its history is kept."
+
+28. **Admin list of all events (`GET /api/events?includePast=true`).** Refines decisions 1b and 6. The public list and search stay upcoming-only (`startsAt > now`, decision 1c) and are unchanged. `includePast=true` is for admins so started events can still be edited, given seats or deleted from the admin page. Check order: 401 (no or bad token), 403 (not an admin), 400 (bad `includePast` or pagination), then 200 with `{ data, total, page, limit }` in the usual pagination rules, every event (started or not, sold out or not) sorted by `startsAt` descending, ties by code ascending so pages never shuffle. Only the exact words `true` and `false` are accepted: `1`, `yes`, `TRUE`, an empty value or a repeated parameter are a 400, and `includePast=false` is the plain list for anyone. The frontend admin page uses it and marks started events "Started".
 
 ## Phases
 

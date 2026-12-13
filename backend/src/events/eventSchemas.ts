@@ -118,6 +118,19 @@ export type UpdateEventInput = z.infer<typeof updateEventSchema>;
 export type CreateEventInput = z.infer<typeof createEventSchema>;
 
 /**
+ * The `includePast` flag of GET /api/events. Only the exact words true and false count: "1", "yes"
+ * or a repeated parameter are a 400, because guessing what an admin meant could show or hide events.
+ */
+export const includePastSchema = z
+  .object({
+    includePast: z
+      .enum(['true', 'false'], { error: 'includePast must be true or false' })
+      .transform((text) => text === 'true')
+      .optional(),
+  })
+  .transform(({ includePast }) => includePast === true);
+
+/**
  * The filters of GET /api/events/search, read from the query string. Page and limit are read
  * separately by parsePagination; any other query parameter is stripped (decision 1a).
  */

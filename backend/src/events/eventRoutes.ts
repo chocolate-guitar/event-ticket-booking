@@ -7,6 +7,7 @@ import { parsePagination } from '../shared/pagination.js';
 import {
   addSeatsSchema,
   createEventSchema,
+  includePastSchema,
   parseEventId,
   searchEventsSchema,
   updateEventSchema,
@@ -23,9 +24,21 @@ export function createEventsRouter(
   // Every event endpoint needs a valid token, reads included (design decision 1b).
   router.use(authenticate(tokens));
 
-  router.get('/', async (req, res) => {
-    res.json(await eventService.list(parsePagination(req.query)));
-  });
+  // The public list shows upcoming events. `includePast=true` is the admin's view of all events
+  // (decision 28): the role check runs only for that request, after the token check above.
+  const adminOnly = requireRole('ADMIN');
+  router.get(
+    '/',
+    (req, res, next) => (includePastSchema.parse(req.query) ? adminOnly(req, res, next) : next()),
+    async (req, res) => {
+      const pagination = parsePagination(req.query);
+      res.json(
+        includePastSchema.parse(req.query)
+          ? await eventService.listAll(pagination)
+          : await eventService.list(pagination),
+      );
+    },
+  );
 
   // Registered before any '/:id' route, so Express never reads "search" as an event id.
   router.get('/search', async (req, res) => {

@@ -42,9 +42,15 @@ export class EventService {
     return this.search({}, { page, limit, offset });
   }
 
-  /** Every event, started or not (the admin view). */
-  async listAll({ page, limit }: Pagination): Promise<EventPage> {
-    return { data: [], total: 0, page, limit };
+  /**
+   * Lists every event, started or not: the admin's view, so started events can still be managed.
+   * Who may ask is decided by the route (admin only), not here.
+   * @param pagination the validated page, limit and offset
+   * @returns the requested page, latest start first, with the number of events in total
+   */
+  async listAll({ page, limit, offset }: Pagination): Promise<EventPage> {
+    const { events, total } = await this.events.listAll({ page, limit, offset });
+    return { data: events.map(toPublicEvent), total, page, limit };
   }
 
   /**

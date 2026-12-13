@@ -85,8 +85,11 @@ export class InMemoryEventRepository implements EventRepository {
     return { events: matches.slice(offset, offset + limit), total: matches.length };
   }
 
-  async listAll(_pagination: Pagination): Promise<{ events: Event[]; total: number }> {
-    return { events: [], total: 0 };
+  async listAll({ limit, offset }: Pagination): Promise<{ events: Event[]; total: number }> {
+    const all = this.all().sort(
+      (a, b) => b.startsAt.getTime() - a.startsAt.getTime() || a.code.localeCompare(b.code),
+    );
+    return { events: all.slice(offset, offset + limit), total: all.length };
   }
 
   async update(id: string, changes: EventChanges): Promise<Event | null> {
