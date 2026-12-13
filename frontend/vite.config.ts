@@ -18,6 +18,7 @@ export default defineConfig({
     globals: true,
     setupFiles: ['./src/test/setup.ts'],
     css: false,
+    env: { VITE_SEARCH_DEBOUNCE_MS: '10' },
     coverage: {
       provider: 'v8',
       include: ['src/**/*.{ts,tsx}'],
