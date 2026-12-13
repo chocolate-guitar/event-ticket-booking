@@ -103,6 +103,17 @@ jobs:
       - name: Typecheck
         run: npm run typecheck
 
-      # No coverage threshold yet: there is one smoke test. It is added in Phase 8 with the real tests.
-      - name: Tests
-        run: npm test
+      # Fails if coverage drops below the thresholds in vite.config.ts.
+      - name: Tests with coverage
+        run: npm run test:coverage
+
+      - name: Build
+        run: npm run build
+
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: frontend-coverage
+          path: frontend/coverage
+          if-no-files-found: ignore

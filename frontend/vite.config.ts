@@ -24,6 +24,8 @@ export default defineConfig({
       include: ['src/**/*.{ts,tsx}'],
       exclude: ['src/main.tsx', 'src/test/**', 'src/**/*.test.{ts,tsx}'],
       reporter: ['text', 'html', 'json-summary'],
+      // The target is 80% for meaningful logic (CLAUDE.md); the gate sits a little above it.
+      thresholds: { statements: 90, branches: 85, functions: 90, lines: 90 },
     },
   },
 });
