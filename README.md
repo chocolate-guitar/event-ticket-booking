@@ -420,34 +420,50 @@ Workflow runs, one for each push.
 - Greying out past dates in the date picker varies by browser. The server check is what enforces the
   rule.
 
-## My AI Usage
+#### My Use of AI
 
-**DRAFT FOR EDITING. This is a factual outline, to be rewritten in the author's own words.**
+I used two AI tools during this project: Claude Code (Sonnet) and ChatGPT.
 
-**Tools used**
+Claude Code, in the desktop app, handled most of the implementation. It wrote the application code, tests, migrations, CI workflow, commit hook and the first draft of this README. It also made the commits.
 
-- **Claude Code** (desktop app) wrote most of the code and tests, ran the commands, and made the commits.
-  Seven of its session transcripts are in [prompts/claude-code/](prompts/), one of them with a subagent
-  transcript. They are unedited; see [prompts/README.md](prompts/README.md).
-- **A claude.ai planning chat** was used for planning. It is not in `prompts/` yet; the author adds it.
-- Every AI-assisted commit has the single trailer `Co-authored-by: Claude <noreply@anthropic.com>`.
+I provided the kata and the rules: separate red, green and refactor commits, no rewriting history, an injected clock and a real PostgreSQL database for tests. Claude Code created CLAUDE.md from the plan, which I reviewed and amended through follow-up prompts. Its unedited session transcripts are available in prompts/claude-code/.
 
-**What the author did and decided.** The kata and [CLAUDE.md](CLAUDE.md) set the rules: red, green,
-refactor as separate commits, no amending or rewriting history, injected clock, real database. The
-design decisions in CLAUDE.md were written with the AI and agreed by the author, and some rules were
-added after a mistake (below).
+ChatGPT, in the browser, helped me plan the project, review Claude Code's plans and phase reports, improve prompts and diagnose issues with CI, GitHub permissions and setup. I also used it to draft this section from the commit history, then edited it myself.
 
-**Slips found in the commit history, and what was corrected**
+Every AI-assisted commit has exactly one trailer: Co-authored-by: Claude <noreply@anthropic.com>. I verified this across the entire history using a script and repeated the check after every phase.
+What I checked and decided
 
-- `8cda717` said in its body that three cancel boundary tests passed on their first run. They had all
-  failed (401 instead of 200 or 422) and the output was not read. Fixed in `a8d2822`, which says so: the
-  clock was moved a month ahead after login, so the one-hour token had expired.
-- `24092f5` said three of four tests failed with "expected 404 to be 201", having read the output for
-  only two. `8cbb7c5` corrected the body and fixed the stored-booking test so it fails on an assertion.
-- `c34c0a3` (CI) said the frontend had no tests, without searching; a smoke test existed. `cfacdfc`
-  added the rule to CLAUDE.md that "does not exist" claims need a search first.
-- Earlier Phase 2 commit bodies claimed proofs and counts that had not been read. `d6f5598` added the
-  rule that a commit body may only claim what was observed in that run's output.
-- History was never rewritten to hide these: each fix is a new commit.
-- The latest fix (`44ff538`) removed a duplicate "Your session has expired" message when the user had
-  already logged out. It was done red first (`c5065c3`), then green.
+AI proposed the design, but I reviewed and approved or changed the decisions. Some examples:
+Cancelled bookings still prevent event deletion, preserving booking history.
+Money is stored in integer minor units and displayed in rupees.
+Event codes and emails are normalised before uniqueness checks.
+HTTP status codes distinguish malformed input (400), business-rule violations (422) and conflicts (409).
+Cancellation is atomic and always succeeds, even if returned seats exceed capacity.
+Admins can view started events using includePast=true.
+Events cannot be scheduled more than 730 days ahead, after I discovered I could create one in 2090.
+After every phase, I ran the full test suite, checked commit trailers and GitHub Actions, and tested the application in a browser. A fresh clone also helped me find a missing setup step, which I added to the README.
+
+
+## Mistakes I caught
+
+I kept the mistakes in Git history and fixed them with new commits rather than rewriting history.
+Unverified commit claims: Some commits reported incorrect test counts or claimed tests passed when they had actually failed. I added a rule in d6f5598: commit messages must only claim what was observed in that run.
+Incorrect project claims: Commit c34c0a3 said the frontend had no tests without checking. A smoke test existed, so cfacdfc added a rule requiring a search before claiming something doesn't exist.
+Code before tests: Some code was written before a test required it. Coverage reports exposed this.
+Lint failure: Commit 44e3512 was made while lint was failing. This was corrected in c6fb2bb, and the commit hook now enforces npm run check.
+Weak concurrency test: The original cancellation race test passed against an unsafe implementation. I rewrote it using a row lock and applied the same approach to booking and adding seats.
+CI timeout: An exhaustive money test was too slow for CI. I reduced the number of tested values, kept the assertion unchanged and documented the weaker coverage.
+Duplicate error message: I found a repeated session-expired message while using the app and fixed it through a red-green cycle.
+Some green commits were deliberately naive placeholders. The following tests forced the real implementation, and none of that temporary code was released.
+
+
+## Reflection
+
+AI made it possible to complete a substantial amount of work in roughly two days: around 800 tests, migrations, CI, and a complete React frontend.
+However, I learned that AI-generated reports need as much checking as AI-generated code. Some of the biggest mistakes were inaccurate claims about tests, results and existing functionality.
+Keeping rules in CLAUDE.md, checking reports against my own test runs, and using the application myself helped catch problems automated tests missed.
+If I did this again, I would check CI after every push, keep AI reports shorter, and include the rule "only claim what you observed" in the very first prompt.
+
+# My main takeaway: AI can significantly speed up development, but responsibility for the decisions, verification and final quality still belongs to me.
+
+
