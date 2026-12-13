@@ -153,6 +153,65 @@ describe('booking modal', () => {
     expect(within(dialog).getByRole('button', { name: /confirm booking/i })).toBeEnabled();
   });
 
+  describe('when the seats left change while the modal is open', () => {
+    /** The list answers with `seats` seats until the booking is refused, then with `after`. */
+    function refuseBookingThenListSeats(before: number, after: number) {
+      let seats = before;
+      server.use(
+        http.get(`${API}/api/events`, () =>
+          HttpResponse.json(page([makeEvent({ seatsAvailable: seats })])),
+        ),
+        http.post(`${API}/api/events/${rock.id}/book`, () => {
+          seats = after;
+          return apiError(422, 'NOT_ENOUGH_SEATS', `Only ${after} seats left`);
+        }),
+      );
+    }
+
+    it('clamps the ticket count and the maximum to the new seat count after a 422', async () => {
+      refuseBookingThenListSeats(5, 2);
+      const { user } = renderApp('/', alice);
+      const dialog = await openModal(user);
+      for (let i = 0; i < 4; i++) {
+        await user.click(within(dialog).getByRole('button', { name: /increase tickets/i }));
+      }
+      expect(within(dialog).getByLabelText('Tickets')).toHaveValue(5);
+
+      await user.click(within(dialog).getByRole('button', { name: /confirm booking/i }));
+
+      await vi.waitFor(() => expect(within(dialog).getByLabelText('Tickets')).toHaveValue(2));
+      expect(within(dialog).getByLabelText('Tickets')).toHaveAttribute('max', '2');
+      expect(within(dialog).getByRole('button', { name: /increase tickets/i })).toBeDisabled();
+      expect(within(dialog).getByText('2 seats left')).toBeInTheDocument();
+      expect(within(dialog).getByText('Total: $39.98')).toBeInTheDocument();
+      expect(within(dialog).getByRole('alert')).toHaveTextContent('Only 2 seats left');
+    });
+
+    it('keeps a count that still fits', async () => {
+      refuseBookingThenListSeats(5, 4);
+      const { user } = renderApp('/', alice);
+      const dialog = await openModal(user);
+      await user.click(within(dialog).getByRole('button', { name: /increase tickets/i }));
+
+      await user.click(within(dialog).getByRole('button', { name: /confirm booking/i }));
+
+      expect(await within(dialog).findByText('4 seats left')).toBeInTheDocument();
+      expect(within(dialog).getByLabelText('Tickets')).toHaveValue(2);
+    });
+
+    it('says sold out and cannot be confirmed when no seats are left', async () => {
+      refuseBookingThenListSeats(3, 0);
+      const { user } = renderApp('/', alice);
+      const dialog = await openModal(user);
+
+      await user.click(within(dialog).getByRole('button', { name: /confirm booking/i }));
+
+      expect(await within(dialog).findByText('Sold out')).toBeInTheDocument();
+      expect(within(dialog).getByRole('button', { name: /confirm booking/i })).toBeDisabled();
+      expect(within(dialog).getByRole('button', { name: /increase tickets/i })).toBeDisabled();
+    });
+  });
+
   it("shows the server's 400 message in the dialog", async () => {
     mockList();
     server.use(
