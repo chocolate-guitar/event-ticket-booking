@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { createEvent, updateEvent } from '../api/events';
 import type { EventDto } from '../api/types';
 import { describeApiError } from '../lib/errors';
-import { currencySymbol } from '../lib/format';
+import { currencySymbol, isoToLocalInput } from '../lib/format';
 import {
   EMPTY_EVENT_FORM,
   toCreatePayload,
@@ -73,7 +73,13 @@ export function EventFormModal({ event, onClose, onSaved }: Props) {
         <FormField label="Name" {...field('name')} />
         <FormField label="Venue" {...field('venue')} />
         <FormField label="Category" {...field('category')} />
-        <FormField label="Starts at" type="datetime-local" {...field('startsAt')} />
+        <FormField
+          label="Starts at"
+          type="datetime-local"
+          // Greys out the past in the picker. Only a hint: the server still checks (decision 5).
+          min={isoToLocalInput(new Date().toISOString())}
+          {...field('startsAt')}
+        />
         <FormField
           label={`Price (${currencySymbol()})`}
           inputMode="decimal"
