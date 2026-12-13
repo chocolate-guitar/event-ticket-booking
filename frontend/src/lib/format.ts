@@ -1,22 +1,48 @@
-// Stubs: the real helpers arrive in the green commit.
-export function formatPrice(_amount: number): string {
-  return '';
+import { CURRENCY } from '../config';
+
+const pad = (n: number, width = 2) => String(n).padStart(width, '0');
+
+/** The one price formatter: the API sends decimals, the screen shows currency. */
+export function formatPrice(amount: number): string {
+  return new Intl.NumberFormat(undefined, { style: 'currency', currency: CURRENCY }).format(amount);
 }
-export function formatDateTime(_iso: string): string {
-  return '';
+
+/** Date and time in the user's own locale and timezone. */
+export function formatDateTime(iso: string): string {
+  return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(
+    new Date(iso),
+  );
 }
-export function startOfLocalDayIso(_day: string): string {
-  return '';
+
+/** Reads "YYYY-MM-DD" as a day in the user's timezone: the API needs a full instant, not a bare date. */
+function parseDay(day: string): [number, number, number] {
+  const [y, m, d] = day.split('-').map(Number);
+  return [y ?? 0, (m ?? 1) - 1, d ?? 1];
 }
-export function endOfLocalDayIso(_day: string): string {
-  return '';
+
+export function startOfLocalDayIso(day: string): string {
+  const [y, m, d] = parseDay(day);
+  return new Date(y, m, d, 0, 0, 0, 0).toISOString();
 }
-export function localInputToIso(_value: string): string {
-  return '';
+
+/** dateTo covers the whole chosen day, so it is the last millisecond of that local day. */
+export function endOfLocalDayIso(day: string): string {
+  const [y, m, d] = parseDay(day);
+  return new Date(y, m, d, 23, 59, 59, 999).toISOString();
 }
-export function isoToLocalInput(_iso: string): string {
-  return '';
+
+/** A datetime-local value ("2030-03-10T19:00") is local time with no zone: add the zone (decision 21). */
+export function localInputToIso(value: string): string {
+  return new Date(value).toISOString();
 }
-export function hasStarted(_startsAt: string, _now: Date): boolean {
-  return false;
+
+/** The reverse, to fill a datetime-local input from an event's startsAt. */
+export function isoToLocalInput(iso: string): string {
+  const d = new Date(iso);
+  return `${pad(d.getFullYear(), 4)}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+/** Decision 1c: the instant an event begins counts as started. */
+export function hasStarted(startsAt: string, now: Date): boolean {
+  return new Date(startsAt).getTime() <= now.getTime();
 }
