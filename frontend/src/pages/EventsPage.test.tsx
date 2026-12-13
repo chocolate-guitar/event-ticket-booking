@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { formatDateTime } from '../lib/format';
 import { server } from '../test/server';
@@ -9,8 +9,10 @@ import { alice, API, renderApp } from '../test/renderApp';
 describe('events dashboard', () => {
   it('shows a loading skeleton, then the events as cards', async () => {
     let release: () => void = () => {};
+    let requested = false;
     server.use(
       http.get(`${API}/api/events`, async () => {
+        requested = true;
         await new Promise<void>((resolve) => (release = resolve));
         return HttpResponse.json(page([makeEvent()]));
       }),
@@ -18,6 +20,7 @@ describe('events dashboard', () => {
     renderApp('/', alice);
 
     expect(screen.getByLabelText(/loading events/i)).toHaveAttribute('aria-busy', 'true');
+    await waitFor(() => expect(requested).toBe(true));
     release();
 
     expect(await screen.findByRole('heading', { name: 'Rock Night' })).toBeInTheDocument();
