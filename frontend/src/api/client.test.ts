@@ -115,6 +115,26 @@ describe('apiRequest', () => {
     expect(handler).toHaveBeenCalledTimes(1);
   });
 
+  it('does not call the unauthorized handler when the user logged out while the request was in flight', async () => {
+    const handler = vi.fn();
+    setUnauthorizedHandler(handler);
+    setAuthToken('expired');
+    server.use(
+      http.get(`${BASE}/api/ping`, async () => {
+        // The user clicks "Log out" while this request is still waiting for its answer.
+        setAuthToken(null);
+        return HttpResponse.json(
+          { error: { code: 'UNAUTHENTICATED', message: 'No' } },
+          { status: 401 },
+        );
+      }),
+    );
+
+    await apiRequest('/api/ping').catch(() => {});
+
+    expect(handler).not.toHaveBeenCalled();
+  });
+
   it('does not call the unauthorized handler on a 401 without a token (wrong login)', async () => {
     const handler = vi.fn();
     setUnauthorizedHandler(handler);
