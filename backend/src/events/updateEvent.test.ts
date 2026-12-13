@@ -281,6 +281,97 @@ describe('PUT /api/events/:id: empty body', () => {
   });
 });
 
+describe('PUT /api/events/:id: maximum lead time', () => {
+  // Decision 29: a changed startsAt may be at most 730 days after the Clock's now, like on create.
+  // As with the past-date rule, an unchanged or missing startsAt is not checked.
+  const LIMIT_MS = 730 * 24 * 60 * 60 * 1000;
+  const DAY_MS = 24 * 60 * 60 * 1000;
+  const at = (offsetMs: number) => new Date(now.getTime() + offsetMs);
+
+  it('accepts moving the start to exactly 730 days from now, and 1 ms before', async () => {
+    const event = await createEventRow(prisma);
+
+    const atLimit = await updateEvent(event.id, { startsAt: at(LIMIT_MS).toISOString() });
+    const before = await updateEvent(event.id, { startsAt: at(LIMIT_MS - 1).toISOString() });
+
+    expect(atLimit.status).toBe(200);
+    expect(atLimit.body.startsAt).toBe(at(LIMIT_MS).toISOString());
+    expect(before.status).toBe(200);
+  });
+
+  it('answers 400 EVENT_TOO_FAR_AHEAD naming the limit for 1 ms beyond it, and changes nothing', async () => {
+    const event = await createEventRow(prisma, { name: 'Untouched' });
+
+    const response = await updateEvent(event.id, {
+      name: 'Should not apply',
+      startsAt: at(LIMIT_MS + 1).toISOString(),
+    });
+
+    expect(response.status).toBe(400);
+    expect(response.body.error.code).toBe('EVENT_TOO_FAR_AHEAD');
+    expect(response.body.error.message).toContain('730 days');
+    const row = await prisma.event.findUniqueOrThrow({ where: { id: event.id } });
+    expect(row.name).toBe('Untouched');
+    expect(row.startsAt.toISOString()).toBe(FUTURE_START);
+  });
+
+  it('measures the limit from the Clock: the same start is accepted once the clock has moved', async () => {
+    const event = await createEventRow(prisma);
+    const startsAt = at(LIMIT_MS + 1).toISOString();
+    expect((await updateEvent(event.id, { startsAt })).status).toBe(400);
+
+    clock.set(at(1));
+
+    expect((await updateEvent(event.id, { startsAt })).status).toBe(200);
+  });
+
+  describe('an event that is already beyond the limit', () => {
+    // Possible when the row was stored before the rule, or when the clock was far behind.
+    const beyond = () => at(LIMIT_MS + 30 * DAY_MS);
+
+    it('can still be edited when startsAt is left out', async () => {
+      const event = await createEventRow(prisma, { startsAt: beyond(), name: 'Old name' });
+
+      const response = await updateEvent(event.id, { name: 'Corrected name' });
+
+      expect(response.status).toBe(200);
+      expect(response.body.name).toBe('Corrected name');
+    });
+
+    it('can still be edited when startsAt is sent unchanged', async () => {
+      const event = await createEventRow(prisma, { startsAt: beyond(), name: 'Old name' });
+
+      const response = await updateEvent(event.id, {
+        name: 'Corrected name',
+        startsAt: beyond().toISOString(),
+      });
+
+      expect(response.status).toBe(200);
+      expect(response.body.name).toBe('Corrected name');
+      expect(response.body.startsAt).toBe(beyond().toISOString());
+    });
+
+    it('is refused when moved to another start that is beyond the limit', async () => {
+      const event = await createEventRow(prisma, { startsAt: beyond() });
+
+      const response = await updateEvent(event.id, {
+        startsAt: at(LIMIT_MS + 60 * DAY_MS).toISOString(),
+      });
+
+      expect(response.status).toBe(400);
+      expect(response.body.error.code).toBe('EVENT_TOO_FAR_AHEAD');
+    });
+
+    it('can be moved back inside the limit', async () => {
+      const event = await createEventRow(prisma, { startsAt: beyond() });
+
+      const response = await updateEvent(event.id, { startsAt: at(DAY_MS).toISOString() });
+
+      expect(response.status).toBe(200);
+    });
+  });
+});
+
 describe('PUT /api/events/:id: moving an event in time', () => {
   // Design decisions 1c and 5: a changed start time must be strictly after now. The check applies only
   // when startsAt is supplied AND differs from the stored value, so a started event can still be edited.

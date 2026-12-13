@@ -5,6 +5,7 @@ import {
   EventCodeAlreadyExistsError,
   EventInThePastError,
   EventNotFoundError,
+  EventTooFarAheadError,
   SeatsLimitExceededError,
 } from './errors.js';
 import { EventService } from './eventService.js';
@@ -187,6 +188,30 @@ describe('EventService.update', () => {
       code: 'FREE',
       name: 'Untouched',
     });
+  });
+});
+
+describe('EventService maximum lead time', () => {
+  const LIMIT_MS = 730 * 24 * 60 * 60 * 1000;
+
+  it('create: exactly 730 days is accepted, 1 ms beyond is EventTooFarAheadError', async () => {
+    await expect(
+      service.create(input({ code: 'AT', startsAt: at(LIMIT_MS) })),
+    ).resolves.toBeTruthy();
+    await expect(
+      service.create(input({ code: 'OVER', startsAt: at(LIMIT_MS + 1) })),
+    ).rejects.toBeInstanceOf(EventTooFarAheadError);
+  });
+
+  it('update: a changed start beyond the limit is refused, an unchanged one is not checked', async () => {
+    const far = repository.seed({ code: 'FAR', startsAt: at(LIMIT_MS + 86_400_000) });
+
+    await expect(service.update(far.id, { startsAt: at(LIMIT_MS + 1) })).rejects.toBeInstanceOf(
+      EventTooFarAheadError,
+    );
+    await expect(
+      service.update(far.id, { startsAt: far.startsAt, name: 'Renamed' }),
+    ).resolves.toMatchObject({ name: 'Renamed' });
   });
 });
 
