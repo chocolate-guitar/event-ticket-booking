@@ -1,18 +1,31 @@
 import { useCallback, useState } from 'react';
-import { listEvents } from '../api/events';
+import { fetchEvents } from '../api/events';
 import { EventCard } from '../components/EventCard';
 import { Pagination } from '../components/Pagination';
-import { EmptyState, ErrorMessage, Skeleton } from '../components/ui';
+import { SearchBar } from '../components/SearchBar';
+import { EmptyState, Skeleton } from '../components/ui';
+import { SEARCH_DEBOUNCE_MS } from '../config';
+import { describeApiError } from '../lib/errors';
+import { hasActiveFilters, NO_FILTERS, type SearchFilters } from '../lib/filters';
 import { useApiData } from '../lib/useApiData';
+import { useDebouncedValue } from '../lib/useDebouncedValue';
 
 export function EventsPage() {
-  const [pageNumber, setPageNumber] = useState(1);
-  const load = useCallback(() => listEvents(pageNumber), [pageNumber]);
+  // What is in the boxes now, and what the search uses once typing has paused.
+  const [draft, setDraft] = useState<SearchFilters>(NO_FILTERS);
+  const filters = useDebouncedValue(draft, SEARCH_DEBOUNCE_MS);
+  // The page number belongs to one set of filters: other filters start again at page 1.
+  const [pageState, setPageState] = useState({ filters, page: 1 });
+  const pageNumber = pageState.filters === filters ? pageState.page : 1;
+
+  const load = useCallback(() => fetchEvents(filters, pageNumber), [filters, pageNumber]);
   const { data, error, loading, refresh } = useApiData(load);
+  const filtered = hasActiveFilters(filters);
 
   return (
     <>
       <h1 className="page-title">Events</h1>
+      <SearchBar filters={draft} onChange={setDraft} onClear={() => setDraft(NO_FILTERS)} />
       {loading && (
         <div
           aria-label="Loading events"
@@ -26,7 +39,14 @@ export function EventsPage() {
       )}
       {error && (
         <div className="flex flex-wrap items-center gap-3">
-          <ErrorMessage>{error.message}</ErrorMessage>
+          <div
+            role="alert"
+            className="card flex-1 border-accent bg-accent/10 font-semibold text-accent-dark"
+          >
+            {describeApiError(error).map((line) => (
+              <p key={line}>{line}</p>
+            ))}
+          </div>
           <button type="button" className="btn btn-secondary" onClick={refresh}>
             Retry
           </button>
@@ -34,7 +54,9 @@ export function EventsPage() {
       )}
       {data &&
         (data.data.length === 0 ? (
-          <EmptyState title="No upcoming events">Check back soon.</EmptyState>
+          <EmptyState title={filtered ? 'No events match your filters' : 'No upcoming events'}>
+            {filtered ? 'Try fewer or wider filters.' : 'Check back soon.'}
+          </EmptyState>
         ) : (
           <>
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -46,7 +68,7 @@ export function EventsPage() {
               page={data.page}
               total={data.total}
               limit={data.limit}
-              onChange={setPageNumber}
+              onChange={(page) => setPageState({ filters, page })}
             />
           </>
         ))}
