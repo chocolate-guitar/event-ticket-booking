@@ -69,8 +69,10 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   }
 
   if (!response.ok) {
-    // A 401 without a token is just a wrong login, not an expired session.
-    if (response.status === 401 && sentToken) unauthorizedHandler?.();
+    // A 401 without a token is just a wrong login, not an expired session. If the token has
+    // changed since this request was sent, the user already logged out (or in again) and the
+    // answer is about a session that is gone, so it must not be reported a second time.
+    if (response.status === 401 && sentToken && sentToken === authToken) unauthorizedHandler?.();
     throw await readError(response);
   }
   if (response.status === 204) return undefined as T;
