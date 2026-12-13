@@ -256,6 +256,46 @@ describe('admin page: start time picker', () => {
     expect(within(dialog).getByLabelText('Starts at')).toHaveAttribute('min', '2030-03-10T19:00');
   });
 
+  it('caps the picker 730 days ahead in the create form: max is now plus 730 days, local time', async () => {
+    mockList();
+    const { user } = renderApp('/admin', boss);
+    const dialog = await openCreate(user);
+
+    // 2030-03-10 + 730 days is 2032-03-09: 2032 is a leap year.
+    expect(within(dialog).getByLabelText('Starts at')).toHaveAttribute('max', '2032-03-09T19:00');
+  });
+
+  it('does the same in the edit form', async () => {
+    mockList();
+    const { user } = renderApp('/admin', boss);
+    await user.click(await screen.findByRole('button', { name: 'Edit Rock Night' }));
+    const dialog = screen.getByRole('dialog', { name: /edit rock night/i });
+
+    expect(within(dialog).getByLabelText('Starts at')).toHaveAttribute('max', '2032-03-09T19:00');
+  });
+
+  it('still sends a start beyond the limit to the server, which owns the rule', async () => {
+    mockList();
+    let body: { startsAt?: string } = {};
+    server.use(
+      http.post(`${API}/api/events`, async ({ request }) => {
+        body = (await request.json()) as { startsAt?: string };
+        return apiError(400, 'EVENT_TOO_FAR_AHEAD', 'An event can start at most 730 days from now');
+      }),
+    );
+    const { user } = renderApp('/admin', boss);
+    const dialog = await openCreate(user);
+    await fillCreate(user, dialog);
+    fireEvent.change(within(dialog).getByLabelText('Starts at'), {
+      target: { value: '2040-01-01T10:00' },
+    });
+
+    await user.click(within(dialog).getByRole('button', { name: /^create event$/i }));
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('at most 730 days');
+    expect(body.startsAt).toBe('2040-01-01T04:30:00.000Z');
+  });
+
   it('still sends a past time to the server, which owns the rule', async () => {
     mockList();
     let body: { startsAt?: string } = {};
