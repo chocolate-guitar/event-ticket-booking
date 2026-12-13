@@ -5,7 +5,6 @@ This folder holds the AI chat history for this project, as the assessment asks.
 - **Everything here is an unedited export.** Nothing is summarised, converted, edited or redacted.
 - `claude-code/` holds the finished Claude Code session transcripts, each copied byte-for-byte
   from `~/.claude/projects/` (checked with `cmp`). They are listed below in the order they were run.
-- The claude.ai planning chat is not included yet. The author will add it here himself.
 
 ## Claude Code sessions
 
