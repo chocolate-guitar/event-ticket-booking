@@ -16,6 +16,21 @@ export interface EventFormValues {
 
 export type EventFormErrors = FieldErrors<keyof EventFormValues>;
 
+/** How far ahead an event may start, in days. The server enforces it (decision 29); this mirrors it for the picker. */
+export const MAX_LEAD_TIME_DAYS = 730;
+
+/**
+ * The earliest and latest start the picker should offer: now, and now plus the lead time limit, in
+ * local time. Hints only: the server decides (decisions 5 and 29).
+ */
+export function startTimeBounds(): { min: string; max: string } {
+  const now = Date.now();
+  return {
+    min: isoToLocalInput(new Date(now).toISOString()),
+    max: isoToLocalInput(new Date(now + MAX_LEAD_TIME_DAYS * 24 * 60 * 60 * 1000).toISOString()),
+  };
+}
+
 export const MAX_SEATS = 1_000_000;
 const MAX_PRICE = 1_000_000;
 

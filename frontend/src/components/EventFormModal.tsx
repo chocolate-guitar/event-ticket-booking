@@ -2,9 +2,10 @@ import { useState, type FormEvent } from 'react';
 import { createEvent, updateEvent } from '../api/events';
 import type { EventDto } from '../api/types';
 import { describeApiError } from '../lib/errors';
-import { currencySymbol, isoToLocalInput } from '../lib/format';
+import { currencySymbol } from '../lib/format';
 import {
   EMPTY_EVENT_FORM,
+  startTimeBounds,
   toCreatePayload,
   toUpdatePayload,
   validateEventForm,
@@ -76,8 +77,8 @@ export function EventFormModal({ event, onClose, onSaved }: Props) {
         <FormField
           label="Starts at"
           type="datetime-local"
-          // Greys out the past in the picker. Only a hint: the server still checks (decision 5).
-          min={isoToLocalInput(new Date().toISOString())}
+          // Greys out times outside the allowed window. Only a hint: the server still checks.
+          {...startTimeBounds()}
           {...field('startsAt')}
         />
         <FormField
