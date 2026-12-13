@@ -16,6 +16,7 @@ interface Props {
 
 /** Whole numbers only: "1.5", "1e1" and "" are not tickets. Returns a message, or null when fine. */
 function ticketsProblem(text: string, seats: number): string | null {
+  if (seats < 1) return 'Sold out';
   if (text !== '' && !/^\d+$/.test(text)) return 'Tickets must be a whole number';
   const n = Number(text);
   if (text === '' || n < 1 || n > seats) return `Tickets must be between 1 and ${seats}`;
@@ -25,6 +26,14 @@ function ticketsProblem(text: string, seats: number): string | null {
 export function BookModal({ event, onClose, onBooked, onStale }: Props) {
   const seats = event.seatsAvailable;
   const [text, setText] = useState('1');
+  // The page reloads the event after a refused booking. When fewer seats are left than before,
+  // a count above them is pulled down to the seats left (adjusting state while rendering is the
+  // documented way to react to a prop change without an effect).
+  const [seenSeats, setSeenSeats] = useState(seats);
+  if (seats !== seenSeats) {
+    setSeenSeats(seats);
+    if (/^\d+$/.test(text) && Number(text) > seats) setText(String(Math.max(1, seats)));
+  }
   const [serverError, setServerError] = useState<string[] | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -64,6 +73,9 @@ export function BookModal({ event, onClose, onBooked, onStale }: Props) {
         <label htmlFor="tickets" className="label">
           Tickets
         </label>
+        <p className="mb-2 text-sm font-semibold">
+          {seats === 1 ? '1 seat left' : `${seats} seats left`}
+        </p>
         <div className="flex gap-2">
           <button
             type="button"

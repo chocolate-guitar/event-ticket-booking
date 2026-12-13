@@ -28,6 +28,8 @@ export function EventsPage() {
   const load = useCallback(() => fetchEvents(filters, pageNumber), [filters, pageNumber]);
   const { data, error, loading, refresh } = useApiData(load);
   const filtered = hasActiveFilters(filters);
+  // After a refused booking the list reloads: the open modal gets the fresh seat count.
+  const liveEvent = bookingFor && (data?.data.find((e) => e.id === bookingFor.id) ?? bookingFor);
 
   return (
     <>
@@ -79,9 +81,9 @@ export function EventsPage() {
             />
           </>
         ))}
-      {bookingFor && (
+      {bookingFor && liveEvent && (
         <BookModal
-          event={bookingFor}
+          event={liveEvent}
           onClose={() => setBookingFor(null)}
           onStale={refresh}
           onBooked={(tickets) => {
