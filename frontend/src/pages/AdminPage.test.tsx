@@ -40,6 +40,67 @@ describe('admin page: list', () => {
   });
 });
 
+describe('admin page: started events', () => {
+  const started = makeEvent({
+    id: '22222222-2222-4222-8222-222222222222',
+    code: 'OLD-1',
+    name: 'Old Gig',
+    startsAt: '2000-01-01T10:00:00.000Z',
+  });
+  const cardOf = (name: string) => screen.getByRole('heading', { name }).closest('article')!;
+
+  it('asks for every event, started or not, with includePast=true', async () => {
+    let query: URLSearchParams | undefined;
+    server.use(
+      http.get(`${API}/api/events`, ({ request }) => {
+        query = new URL(request.url).searchParams;
+        return HttpResponse.json(page([rock]));
+      }),
+    );
+    renderApp('/admin', boss);
+
+    await screen.findByRole('heading', { name: 'Rock Night' });
+    expect(query?.get('includePast')).toBe('true');
+    expect(query?.get('page')).toBe('1');
+  });
+
+  it('labels a started event "Started", labels an upcoming one nothing, and keeps the actions', async () => {
+    mockList([rock, started]);
+    renderApp('/admin', boss);
+
+    await screen.findByRole('heading', { name: 'Old Gig' });
+    expect(within(cardOf('Old Gig')).getByText('Started')).toBeInTheDocument();
+    expect(within(cardOf('Rock Night')).queryByText('Started')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Edit Old Gig' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Add seats to Old Gig' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Delete Old Gig' })).toBeEnabled();
+  });
+
+  it('says "No events yet" when there are none at all', async () => {
+    mockList([]);
+    renderApp('/admin', boss);
+
+    expect(await screen.findByText('No events yet')).toBeInTheDocument();
+  });
+});
+
+describe('public events page', () => {
+  it('does not ask for past events', async () => {
+    let query: URLSearchParams | undefined;
+    server.use(
+      http.get(`${API}/api/events`, ({ request }) => {
+        query = new URL(request.url).searchParams;
+        return HttpResponse.json(page([rock]));
+      }),
+    );
+    renderApp('/', boss);
+
+    await screen.findByRole('heading', { name: 'Rock Night' });
+    expect(query?.has('includePast')).toBe(false);
+    expect(screen.queryByText('Started')).not.toBeInTheDocument();
+  });
+});
+
 describe('admin page: create event', () => {
   it('asks for every field and sends nothing when the form is empty', async () => {
     mockList();
