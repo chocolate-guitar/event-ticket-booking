@@ -45,6 +45,10 @@ npm run seed                         # create the admin from ADMIN_EMAIL / ADMIN
 
 # frontend/
 npm run dev | npm test | npm run test:coverage | npm run build
+npm run check | npm run check:red    # same gate for the frontend: lint, typecheck, tests
+
+# repo root
+npm run check | npm run check:red    # backend gate, then frontend gate (the commit-msg hook runs this)
 ```
 
 The Vitest scripts pass `--configLoader bundle` (it avoids a Vite warning about extensionless config imports). If you run `npx vitest` directly, add the same flag. Tests run against `event_booking_test` and refuse to start against any database whose name does not end in `_test`.

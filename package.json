@@ -1,0 +1,9 @@
+{
+  "name": "event-ticket-booking-system",
+  "private": true,
+  "description": "Runs the quality gate of both packages. Each package keeps its own dependencies.",
+  "scripts": {
+    "check": "npm --prefix backend run check && npm --prefix frontend run check",
+    "check:red": "npm --prefix backend run check:red && npm --prefix frontend run check:red"
+  }
+}
