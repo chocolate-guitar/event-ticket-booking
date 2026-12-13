@@ -10,3 +10,33 @@ export function fetchEvents(filters: SearchFilters, page: number): Promise<Page<
   if (!hasActiveFilters(filters)) return apiRequest('/api/events', { query: paging });
   return apiRequest('/api/events/search', { query: { ...toSearchQuery(filters), ...paging } });
 }
+
+/** The body of POST /api/events. */
+export interface CreateEventPayload {
+  code: string;
+  name: string;
+  venue: string;
+  category: string;
+  startsAt: string;
+  price: number;
+  seatsAvailable: number;
+}
+
+/** PUT is a partial update (decision 16): only the fields sent change. */
+export type UpdateEventPayload = Partial<Omit<CreateEventPayload, 'seatsAvailable'>>;
+
+export function createEvent(payload: CreateEventPayload): Promise<EventDto> {
+  return apiRequest('/api/events', { method: 'POST', body: payload });
+}
+
+export function updateEvent(id: string, payload: UpdateEventPayload): Promise<EventDto> {
+  return apiRequest(`/api/events/${id}`, { method: 'PUT', body: payload });
+}
+
+export function addSeats(id: string, seats: number): Promise<EventDto> {
+  return apiRequest(`/api/events/${id}/add-seats`, { method: 'POST', body: { seats } });
+}
+
+export function deleteEvent(id: string): Promise<void> {
+  return apiRequest(`/api/events/${id}`, { method: 'DELETE' });
+}
