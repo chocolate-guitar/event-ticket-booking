@@ -390,6 +390,71 @@ describe('POST /api/events: no events in the past', () => {
   });
 });
 
+describe('POST /api/events: maximum lead time', () => {
+  // Decision 29: startsAt may be at most 730 days after the Clock's now. Exactly 730 days is fine.
+  // The number is written out here on purpose: a wrong constant in the code must fail these tests.
+  const now = new Date('2030-01-01T10:00:00.000Z');
+  const LIMIT_MS = 730 * 24 * 60 * 60 * 1000;
+  const at = (offsetMs: number) => new Date(now.getTime() + offsetMs).toISOString();
+
+  it('accepts a start exactly 730 days from now', async () => {
+    const response = await request(app)
+      .post('/api/events')
+      .set('Authorization', admin.authorization)
+      .send(validEventBody({ startsAt: at(LIMIT_MS) }));
+
+    expect(response.status).toBe(201);
+    expect(response.body.startsAt).toBe(at(LIMIT_MS));
+  });
+
+  it('accepts a start 1 ms before the limit', async () => {
+    const response = await request(app)
+      .post('/api/events')
+      .set('Authorization', admin.authorization)
+      .send(validEventBody({ startsAt: at(LIMIT_MS - 1) }));
+
+    expect(response.status).toBe(201);
+  });
+
+  it.each([
+    ['1 ms beyond the limit', LIMIT_MS + 1],
+    ['ten years from now', 10 * 365 * 24 * 60 * 60 * 1000],
+  ])(
+    'answers 400 naming the limit when startsAt is %s, and stores nothing',
+    async (_l, offsetMs) => {
+      const response = await request(app)
+        .post('/api/events')
+        .set('Authorization', admin.authorization)
+        .send(validEventBody({ startsAt: at(offsetMs) }));
+
+      expect(response.status).toBe(400);
+      expect(response.body.error.code).toBe('EVENT_TOO_FAR_AHEAD');
+      expect(response.body.error.message).toContain('730 days');
+      expect(await countEvents()).toBe(0);
+    },
+  );
+
+  it('measures the limit from the Clock: the same start is accepted once the clock has moved', async () => {
+    const startsAt = at(LIMIT_MS + 1);
+    const refused = await request(app)
+      .post('/api/events')
+      .set('Authorization', admin.authorization)
+      .send(validEventBody({ startsAt }));
+    expect(refused.status).toBe(400);
+
+    clock.set(new Date(now.getTime() + 1));
+    try {
+      const accepted = await request(app)
+        .post('/api/events')
+        .set('Authorization', admin.authorization)
+        .send(validEventBody({ startsAt }));
+      expect(accepted.status).toBe(201);
+    } finally {
+      clock.set(now);
+    }
+  });
+});
+
 describe('POST /api/events: unknown fields', () => {
   it('ignores fields it does not know, such as a client-chosen id or priceMinor, instead of rejecting or storing them', async () => {
     const response = await request(app)
