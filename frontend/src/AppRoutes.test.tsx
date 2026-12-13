@@ -99,3 +99,17 @@ describe('401 from the API', () => {
     expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
   });
 });
+
+describe('page titles (a screen reader announces them when the page changes)', () => {
+  it.each([
+    ['/login', undefined, 'Log in · Box Office'],
+    ['/register', undefined, 'Create an account · Box Office'],
+    ['/bookings', alice, 'My bookings · Box Office'],
+    ['/admin', boss, 'Manage events · Box Office'],
+    ['/nope', alice, 'Page not found · Box Office'],
+  ])('%s has the title "%s"', async (route, user, title) => {
+    renderApp(route, user);
+
+    await waitFor(() => expect(document.title).toBe(title));
+  });
+});
