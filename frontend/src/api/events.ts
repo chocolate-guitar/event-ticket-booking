@@ -11,6 +11,11 @@ export function fetchEvents(filters: SearchFilters, page: number): Promise<Page<
   return apiRequest('/api/events/search', { query: { ...toSearchQuery(filters), ...paging } });
 }
 
+/** The admin's list: every event, started or not (admin only, decision 28). */
+export function fetchAllEvents(page: number): Promise<Page<EventDto>> {
+  return apiRequest('/api/events', { query: { includePast: 'true', page, limit: PAGE_SIZE } });
+}
+
 /** The body of POST /api/events. */
 export interface CreateEventPayload {
   code: string;

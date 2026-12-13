@@ -1,6 +1,6 @@
 import { usePageTitle } from '../lib/usePageTitle';
 import { useCallback, useState } from 'react';
-import { fetchEvents } from '../api/events';
+import { fetchAllEvents } from '../api/events';
 import type { EventDto } from '../api/types';
 import { AddSeatsModal } from '../components/AddSeatsModal';
 import { DeleteEventDialog } from '../components/DeleteEventDialog';
@@ -9,8 +9,7 @@ import { LoadError } from '../components/LoadError';
 import { Pagination } from '../components/Pagination';
 import { useToast } from '../components/Toast';
 import { EmptyState, Skeleton } from '../components/ui';
-import { formatDateTime, formatPrice } from '../lib/format';
-import { NO_FILTERS } from '../lib/filters';
+import { formatDateTime, formatPrice, hasStarted } from '../lib/format';
 import { useApiData } from '../lib/useApiData';
 
 type Dialog = { kind: 'create' } | { kind: 'edit' | 'seats' | 'delete'; event: EventDto } | null;
@@ -20,7 +19,7 @@ export function AdminPage() {
   const toast = useToast();
   const [pageNumber, setPageNumber] = useState(1);
   const [dialog, setDialog] = useState<Dialog>(null);
-  const load = useCallback(() => fetchEvents(NO_FILTERS, pageNumber), [pageNumber]);
+  const load = useCallback(() => fetchAllEvents(pageNumber), [pageNumber]);
   const { data, error, loading, refresh } = useApiData(load);
 
   const close = () => setDialog(null);
@@ -56,13 +55,18 @@ export function AdminPage() {
       {error && <LoadError message={error.message} onRetry={refresh} />}
       {data &&
         (data.data.length === 0 ? (
-          <EmptyState title="No upcoming events">Create the first one.</EmptyState>
+          <EmptyState title="No events yet">Create the first one.</EmptyState>
         ) : (
           <>
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {data.data.map((event) => (
                 <article key={event.id} className="card flex flex-col gap-2">
-                  <p className="text-sm font-bold text-ink-soft">{event.code}</p>
+                  <p className="flex items-center gap-2 text-sm font-bold text-ink-soft">
+                    {event.code}
+                    {hasStarted(event.startsAt, new Date()) && (
+                      <span className="badge bg-sun text-ink">Started</span>
+                    )}
+                  </p>
                   <h2 className="text-2xl leading-tight">{event.name}</h2>
                   <p>
                     {event.venue} · {formatDateTime(event.startsAt)}

@@ -469,7 +469,7 @@ describe('admin page: delete event', () => {
 
     await user.click(within(dialog).getByRole('button', { name: /yes, delete event/i }));
 
-    expect(await screen.findByRole('heading', { name: /no upcoming events/i })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: /no events yet/i })).toBeInTheDocument();
     expect(screen.getByRole('status')).toHaveTextContent(/event deleted/i);
   });
 
