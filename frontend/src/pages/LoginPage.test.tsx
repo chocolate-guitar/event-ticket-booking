@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { STORAGE_KEY } from '../auth/storage';
 import { server } from '../test/server';
@@ -21,7 +21,9 @@ describe('login form', () => {
 
     expect(screen.getByLabelText('Email')).toBeInTheDocument();
     expect(screen.getByLabelText('Password')).toHaveAttribute('type', 'password');
-    expect(screen.getByRole('link', { name: /register/i })).toBeInTheDocument();
+    expect(
+      within(screen.getByRole('main')).getByRole('link', { name: /register/i }),
+    ).toBeInTheDocument();
   });
 
   it('asks for both fields and sends nothing when they are empty', async () => {

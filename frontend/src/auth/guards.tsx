@@ -19,6 +19,9 @@ export function AdminRoute() {
 /** Login and register: pointless once logged in. */
 export function GuestRoute() {
   const { user } = useAuth();
-  if (user) return <Navigate to="/" replace />;
+  const location = useLocation();
+  // Go back to the page the visitor first asked for (set by ProtectedRoute), else the events page.
+  const from = (location.state as { from?: string } | null)?.from ?? '/';
+  if (user) return <Navigate to={from} replace />;
   return <Outlet />;
 }

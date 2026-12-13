@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { server } from '../test/server';
 import { apiError, eventsHandler } from '../test/handlers';
@@ -21,7 +21,9 @@ describe('register form', () => {
     expect(screen.getByLabelText('Name')).toBeInTheDocument();
     expect(screen.getByLabelText('Email')).toBeInTheDocument();
     expect(screen.getByLabelText('Password')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /log in/i })).toBeInTheDocument();
+    expect(
+      within(screen.getByRole('main')).getByRole('link', { name: /log in/i }),
+    ).toBeInTheDocument();
   });
 
   it('asks for every field when they are empty', async () => {
