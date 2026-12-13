@@ -49,6 +49,8 @@ export interface EventRepository {
   addSeats(id: string, seats: number): Promise<Event | null>;
   /** Applies the changes to the event with this id and returns it, or null if there is none. */
   update(id: string, changes: EventChanges): Promise<Event | null>;
+  /** One page of every event, started or not, latest start first, plus the total number of events. */
+  listAll(pagination: Pagination): Promise<{ events: Event[]; total: number }>;
   /**
    * One page of the events that start strictly after the given instant and match every filter
    * (none given means all of them), soonest first, plus how many events match in total.
@@ -116,6 +118,10 @@ export class PrismaEventRepository implements EventRepository {
       this.prisma.event.count({ where }),
     ]);
     return { events, total };
+  }
+
+  async listAll(_pagination: Pagination): Promise<{ events: Event[]; total: number }> {
+    return { events: [], total: 0 };
   }
 
   findById(id: string): Promise<Event | null> {

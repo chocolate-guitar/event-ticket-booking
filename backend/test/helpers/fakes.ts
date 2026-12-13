@@ -85,6 +85,10 @@ export class InMemoryEventRepository implements EventRepository {
     return { events: matches.slice(offset, offset + limit), total: matches.length };
   }
 
+  async listAll(_pagination: Pagination): Promise<{ events: Event[]; total: number }> {
+    return { events: [], total: 0 };
+  }
+
   async update(id: string, changes: EventChanges): Promise<Event | null> {
     const current = this.events.get(id);
     if (!current) return null;

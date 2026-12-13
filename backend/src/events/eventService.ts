@@ -42,6 +42,11 @@ export class EventService {
     return this.search({}, { page, limit, offset });
   }
 
+  /** Every event, started or not (the admin view). */
+  async listAll({ page, limit }: Pagination): Promise<EventPage> {
+    return { data: [], total: 0, page, limit };
+  }
+
   /**
    * Searches the upcoming events (the same rule as the list: startsAt > now).
    * @param filters the validated filters; every one that is given must match

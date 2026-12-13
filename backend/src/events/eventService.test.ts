@@ -109,6 +109,29 @@ describe('EventService.list', () => {
   });
 });
 
+describe('EventService.listAll', () => {
+  it('returns started and upcoming events, latest start first, ties by code', async () => {
+    repository.seed({ code: 'OLD', startsAt: at(-1) });
+    repository.seed({ code: 'NOW', startsAt: at(0) });
+    repository.seed({ code: 'B', startsAt: at(1) });
+    repository.seed({ code: 'A', startsAt: at(1) });
+
+    const page = await service.listAll({ page: 1, limit: 10, offset: 0 });
+
+    expect(page.data.map((e) => e.code)).toEqual(['A', 'B', 'NOW', 'OLD']);
+    expect(page).toMatchObject({ total: 4, page: 1, limit: 10 });
+  });
+
+  it('returns the requested slice and counts every event in total', async () => {
+    for (let i = 1; i <= 5; i++) repository.seed({ code: `E${i}`, startsAt: at(i) });
+
+    const page = await service.listAll({ page: 2, limit: 2, offset: 2 });
+
+    expect(page.data.map((e) => e.code)).toEqual(['E3', 'E2']);
+    expect(page).toMatchObject({ total: 5, page: 2, limit: 2 });
+  });
+});
+
 describe('EventService.update', () => {
   it('changes only the given fields and keeps seats as they were', async () => {
     const event = repository.seed({ name: 'Old', seatsAvailable: 7, priceMinor: 1000 });

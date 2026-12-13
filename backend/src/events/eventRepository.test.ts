@@ -41,3 +41,20 @@ describe('PrismaEventRepository.create', () => {
     expect(await prisma.event.count()).toBe(1);
   });
 });
+
+describe('PrismaEventRepository.listAll', () => {
+  it('returns every event, started or not, latest start first with ties by code, and the total', async () => {
+    const start = (iso: string) => ({ ...newEvent, startsAt: new Date(iso) });
+    await repository.create({ ...start('2020-01-01T00:00:00.000Z'), code: 'OLD' });
+    await repository.create({ ...start('2030-01-01T00:00:00.000Z'), code: 'B' });
+    await repository.create({ ...start('2030-01-01T00:00:00.000Z'), code: 'A' });
+
+    const all = await repository.listAll({ page: 1, limit: 10, offset: 0 });
+    const second = await repository.listAll({ page: 2, limit: 2, offset: 2 });
+
+    expect(all.events.map((e) => e.code)).toEqual(['A', 'B', 'OLD']);
+    expect(all.total).toBe(3);
+    expect(second.events.map((e) => e.code)).toEqual(['OLD']);
+    expect(second.total).toBe(3);
+  });
+});
