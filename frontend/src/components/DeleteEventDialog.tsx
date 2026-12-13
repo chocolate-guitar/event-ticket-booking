@@ -1,9 +1,13 @@
 import { useState } from 'react';
+import { ApiError } from '../api/client';
 import { deleteEvent } from '../api/events';
 import type { EventDto } from '../api/types';
 import { describeApiError } from '../lib/errors';
 import { Modal } from './Modal';
 import { ServerErrors } from './ServerErrors';
+
+const HAS_BOOKINGS_MESSAGE =
+  "This event has bookings, including cancelled ones, so it can't be deleted. Its history is kept.";
 
 interface Props {
   event: EventDto;
@@ -22,8 +26,13 @@ export function DeleteEventDialog({ event, onClose, onDeleted }: Props) {
       await deleteEvent(event.id);
       onDeleted();
     } catch (error) {
-      // 409: the event has bookings and cannot be deleted. The server's words say so.
-      setErrors(describeApiError(error as Error));
+      // 409 means the event has bookings, confirmed or cancelled (decision 11). Say why a
+      // cancelled booking still blocks the delete; any other failure shows the server's words.
+      setErrors(
+        error instanceof ApiError && error.status === 409
+          ? [HAS_BOOKINGS_MESSAGE]
+          : describeApiError(error as Error),
+      );
       setSubmitting(false);
     }
   }

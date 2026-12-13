@@ -209,6 +209,8 @@ The Vitest scripts pass `--configLoader bundle` (it avoids a Vite warning about 
 
 26. **Currency and locale (frontend).** Prices are shown in Indian rupees: `Intl.NumberFormat` with the locale from `VITE_LOCALE` (default `en-IN`) and the currency from `VITE_CURRENCY` (default `INR`), for example `₹499.00` and `₹1,00,000.00`. The API is unchanged: it sends and receives plain decimals, never a symbol or a currency code, and the frontend never puts a symbol in an input. The price inputs are labelled with the symbol of the configured currency, "Price (₹)", "Min price (₹)", "Max price (₹)". Iowan Old Style and Palatino, the display serif on a Mac, have no ₹ glyph (checked in their cmap tables), so `index.css` declares a `Rupee Serif` face for U+20B9 only, taken from Georgia (or another serif that has it), first in the display font stack.
 
+27. **A cancelled booking still blocks deleting an event (intentional).** Decision 11 counts bookings of any status, confirmed or cancelled, and this is deliberate: a booking row is history (who bought what, at which price, and who cancelled), and the `Booking -> Event` relation is `Restrict` so that history can never be orphaned or deleted by accident. It is not a bug to "fix" by ignoring cancelled bookings. The admin page says so on a 409: "This event has bookings, including cancelled ones, so it can't be deleted. Its history is kept."
+
 ## Phases
 
 0. Setup: repo, tooling, docker-compose, test database setup, health-check test. Nothing more (no CI).
